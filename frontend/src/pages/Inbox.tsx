@@ -13,12 +13,15 @@ export default function Inbox() {
   const peer=params.get('to')
   const [contacts,setContacts]=useState<Contact[]>([])
   const [error,setError]=useState('')
+  const [search,setSearch]=useState('')
+  const [loading,setLoading]=useState(true)
   const me=user?.id
   useEffect(()=>{
     if (!me) return
     let active=true
     const load=()=>api.get('/inbox').then(({data})=>{if(active){setContacts(data.data);setError('')}})
       .catch(()=>{if(active)setError('Could not load conversations.')})
+      .finally(()=>{if(active)setLoading(false)})
     void load(); const timer=setInterval(load,5000)
     return ()=>{active=false;clearInterval(timer)}
   },[me])
@@ -27,14 +30,19 @@ export default function Inbox() {
   return <AppShell><header className="workspace-head"><p className="eyebrow">Your notebook</p><h1>Messages</h1>
     <p>Discuss a goal or ask about a time before booking.</p></header>
     {error && <p role="alert">{error}</p>}
-    <div className="my-5 grid gap-5 md:grid-cols-[1fr_2fr]">
-      <nav aria-label="Conversations" className="rounded-xl border border-border bg-surface p-4">
-        <h2 className="font-semibold">Conversations</h2>
-        {contacts.map(c=><button key={c.id} onClick={()=>setParams({to:c.id})} className="my-2 flex items-center gap-2 text-primary"><Avatar size="sm" name={c.name} userId={c.id}/>{c.name}</button>)}
-        {!contacts.length && <p className="mt-3 text-sm">No messages yet.</p>}
+    <div className="inbox-layout">
+      <nav aria-label="Conversations" className="inbox-sidebar">
+        <div className="flex items-center justify-between"><h2 className="font-semibold">Conversations</h2><span className="text-xs text-text-secondary">{contacts.length}</span></div>
+        <input type="search" aria-label="Search conversations" placeholder="Search conversations…" value={search} onChange={e=>setSearch(e.target.value)} className="my-4 w-full rounded-lg border border-border bg-surface-input p-3 text-sm" />
+        {peer && !contacts.some(c=>c.id===peer) && <div className="conversation-item conversation-active"><Avatar size="sm" name={partner} userId={peer}/><div>{partner}<p className="text-xs text-text-secondary">New conversation</p></div></div>}
+        {contacts.filter(c=>c.name.toLowerCase().includes(search.toLowerCase())).map(c=><button key={c.id} aria-current={peer===c.id ? 'true' : undefined} onClick={()=>setParams({to:c.id})} className={`conversation-item ${peer===c.id ? 'conversation-active' : ''}`}><Avatar size="sm" name={c.name} userId={c.id}/><div className="min-w-0 text-left"><p className="truncate font-semibold">{c.name}</p><p className="text-xs text-text-secondary">Open conversation</p></div><span className="ml-auto" aria-hidden="true">↗</span></button>)}
+        {loading && <p className="text-sm">Loading conversations…</p>}
+        {!loading && !contacts.length && <p className="mt-3 text-sm text-text-secondary">Your conversations will appear here.</p>}
+        {search && contacts.length > 0 && !contacts.some(c=>c.name.toLowerCase().includes(search.toLowerCase())) && <p className="text-sm">No matching conversations.</p>}
+        {user.role==='STUDENT' && <Link className="mt-6 block text-sm text-primary underline" to="/discover">Find a teacher to message ↗</Link>}
       </nav>
-      <div className="rounded-xl border border-border bg-surface p-4">{peer ?
+      <div className="inbox-thread">{peer ?
         <BookingChat key={peer} direct bookingId={peer} userId={user.id} partner={partner}/> :
-        <p>Select a conversation{user.role==='STUDENT' && <> or <Link className="underline" to="/discover">find a tutor to message</Link></>}.</p>}</div>
+        <div className="chat-empty"><span aria-hidden="true">✉</span><h2>Your learning, in conversation</h2><p>Select a conversation{user.role==='STUDENT' && <> or <Link className="underline" to="/discover">find a tutor to message</Link></>}.</p></div>}</div>
     </div></AppShell>
 }

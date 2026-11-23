@@ -37,7 +37,7 @@ The standard Compose database is `skillbook` on port 5433, user `postgres`, pass
 docker compose up -d postgres
 ```
 
-An existing native PostgreSQL can be used instead; set its actual host/port and credentials in `.env`. Spring Boot does not automatically read the repository `.env` without the import argument below. Startup validates and applies pending Flyway migrations (currently V1–V8).
+An existing native PostgreSQL can be used instead; set its actual host/port and credentials in `.env`. Spring Boot does not automatically read the repository `.env` without the import argument below. Startup validates and applies pending Flyway migrations (currently V1–V9).
 
 Install frontend dependencies once, and again after lockfile changes:
 
@@ -133,6 +133,8 @@ docker compose --profile app start backend web
 Container builds have not been verified locally. The local Maven/Vite workflow above is the verified development path.
 
 ## Optional integrations
+
+For Razorpay and Stripe keys, webhook URLs, and payment testing, see [PAYMENT-SETUP.md](PAYMENT-SETUP.md).
 
 | Setting | Purpose |
 | --- | --- |

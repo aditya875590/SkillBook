@@ -145,6 +145,7 @@ type PaymentStatus =
   | 'PARTIALLY_REFUNDED'
 
 interface PaymentInfo {
+  provider: 'STRIPE' | 'RAZORPAY'
   id: string
   status: PaymentStatus
   amount: number

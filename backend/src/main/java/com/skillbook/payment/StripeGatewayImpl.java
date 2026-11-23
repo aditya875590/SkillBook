@@ -30,10 +30,11 @@ public class StripeGatewayImpl implements StripeGateway {
 
     @Override
     public CheckoutSessionResult createCheckoutSession(CheckoutRequest request) {
+        if (secretKey.isBlank()) throw new IllegalStateException("Stripe is not configured yet. Add test keys to the backend .env.");
         SessionCreateParams params = SessionCreateParams.builder()
                 .setMode(SessionCreateParams.Mode.PAYMENT)
-                .setSuccessUrl(request.returnUrl())
-                .setCancelUrl(request.returnUrl())
+                .setSuccessUrl(request.returnUrl() + "?payment=success")
+                .setCancelUrl(request.returnUrl() + "?payment=cancelled")
                 .putMetadata("bookingId", request.bookingId().toString())
                 .putMetadata("paymentId", request.paymentId().toString())
                 .addLineItem(SessionCreateParams.LineItem.builder()
@@ -56,13 +57,27 @@ public class StripeGatewayImpl implements StripeGateway {
     }
 
     @Override
+    public CheckoutSessionResult reusableCheckoutSession(String sessionId) {
+        try {
+            Session session = Session.retrieve(sessionId, RequestOptions.builder().setApiKey(secretKey).build());
+            if ("open".equals(session.getStatus())) return new CheckoutSessionResult(session.getUrl(), session.getId());
+            if ("complete".equals(session.getStatus()))
+                throw new IllegalStateException("Checkout completed. Waiting for Stripe confirmation in My Bookings.");
+            return null;
+        } catch (StripeException ex) {
+            throw new PaymentGatewayException("Unable to check existing Stripe checkout", ex);
+        }
+    }
+
+    @Override
     public RefundResult refund(RefundRequest request) {
         RefundCreateParams params = RefundCreateParams.builder()
                 .setPaymentIntent(request.paymentIntentId())
                 .setAmount(request.amountCents())
                 .build();
         try {
-            Refund refund = Refund.create(params, RequestOptions.builder().setApiKey(secretKey).build());
+            Refund refund = Refund.create(params, RequestOptions.builder().setApiKey(secretKey)
+                    .setIdempotencyKey("cancel-" + request.paymentIntentId()).build());
             return new RefundResult(refund.getId());
         } catch (StripeException ex) {
             throw new PaymentGatewayException("Stripe could not execute the refund", ex);
@@ -81,6 +96,7 @@ public class StripeGatewayImpl implements StripeGateway {
 
     private WebhookEvent toWebhookEvent(Event event) {
         if ("checkout.session.completed".equals(event.getType())
+                || "checkout.session.async_payment_succeeded".equals(event.getType())
                 || "checkout.session.expired".equals(event.getType())) {
             Session session = event.getDataObjectDeserializer()
                     .getObject()
@@ -88,6 +104,8 @@ public class StripeGatewayImpl implements StripeGateway {
                     .map(Session.class::cast)
                     .orElse(null);
             if (session != null) {
+                if (!"checkout.session.expired".equals(event.getType()) && !"paid".equals(session.getPaymentStatus()))
+                    return new WebhookEvent("payment.awaiting_confirmation", null, null, Map.of());
                 return new WebhookEvent(
                         event.getType(),
                         session.getId(),

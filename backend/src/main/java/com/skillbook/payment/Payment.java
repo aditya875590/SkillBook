@@ -56,6 +56,16 @@ public class Payment extends BaseEntity {
     @Column(name = "stripe_refund_id", length = 255)
     private String stripeRefundId;
 
+    @Column(nullable = false, length = 20)
+    private String provider = "STRIPE";
+
+    @Column(unique = true)
+    private String razorpayOrderId;
+
+    private String razorpayPaymentId;
+
+    private String razorpayRefundId;
+
     @Column(name = "refund_amount", precision = 8, scale = 2)
     private BigDecimal refundAmount;
 
@@ -69,5 +79,6 @@ public class Payment extends BaseEntity {
         this.booking = booking;
         this.student = student;
         this.amount = amount;
+        this.currency = booking.getCurrency();
     }
 }

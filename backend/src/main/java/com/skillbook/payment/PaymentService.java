@@ -34,6 +34,7 @@ public class PaymentService {
     private final BookingRepository bookingRepository;
     private final UserRepository userRepository;
     private final StripeGateway stripeGateway;
+    private final RazorpayGateway razorpayGateway;
     private final NotificationService notificationService;
 
     @Value("${stripe.return-url:http://localhost:5173/bookings}")
@@ -47,17 +48,23 @@ public class PaymentService {
     @Transactional
     public CheckoutResponse createCheckout(String email, UUID bookingId) {
         User student = findStudentByEmail(email);
+        bookingRepository.findByIdForUpdate(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking", "id", bookingId));
         Booking booking = bookingRepository.findByIdAndStudentId(bookingId, student.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Booking", "id", bookingId));
 
         if (booking.getStatus() != BookingStatus.CONFIRMED) {
             throw new IllegalStateException("Only confirmed bookings can be paid");
         }
+        if (!booking.getSlot().getStartAt().isAfter(OffsetDateTime.now(ZoneOffset.UTC)))
+            throw new IllegalStateException("Cannot start payment after the lesson begins");
         if (booking.getAmount().signum() == 0) {
             return new CheckoutResponse(null, PaymentStatus.PAID.name());
         }
 
         Payment payment = paymentRepository.findByBookingId(bookingId).orElse(null);
+        if (payment != null && !"STRIPE".equals(payment.getProvider()))
+            throw new IllegalStateException("Continue the existing Razorpay payment for this booking.");
         PaymentStatus current = payment != null ? payment.getStatus() : null;
         if (current == PaymentStatus.PAID || current == PaymentStatus.REFUNDED
                 || current == PaymentStatus.PARTIALLY_REFUNDED) {
@@ -67,7 +74,9 @@ public class PaymentService {
             payment = paymentRepository.save(new Payment(booking, student, booking.getAmount()));
         }
 
-        StripeGateway.CheckoutSessionResult result = createSession(payment);
+        StripeGateway.CheckoutSessionResult result = payment.getStripeCheckoutSessionId() == null ? null
+                : stripeGateway.reusableCheckoutSession(payment.getStripeCheckoutSessionId());
+        if (result == null) result = createSession(payment);
         payment.setStripeCheckoutSessionId(result.sessionId());
         payment.setStatus(PaymentStatus.PENDING);
         return new CheckoutResponse(result.url(), PaymentStatus.PENDING.name());
@@ -81,7 +90,7 @@ public class PaymentService {
     public void handleWebhook(String payload, String signatureHeader) {
         StripeGateway.WebhookEvent event = stripeGateway.constructEvent(payload, signatureHeader);
         switch (event.type()) {
-            case "checkout.session.completed" -> onCheckoutCompleted(event);
+            case "checkout.session.completed", "checkout.session.async_payment_succeeded" -> onCheckoutCompleted(event);
             case "checkout.session.expired" -> onCheckoutExpired(event);
             default -> log.info("Ignoring unhandled Stripe event: {}", event.type());
         }
@@ -99,6 +108,8 @@ public class PaymentService {
             log.warn("Webhook references unknown checkout session {}; ignoring", sessionId);
             return;
         }
+        bookingRepository.findByIdForUpdate(payment.getBooking().getId()).orElseThrow();
+        entityManager.refresh(payment);
         if (payment.getStatus() != PaymentStatus.PENDING) {
             log.info("Payment {} already settled ({}); ignoring duplicate webhook", payment.getId(), payment.getStatus());
             return;
@@ -109,7 +120,7 @@ public class PaymentService {
         payment.setPaidAt(OffsetDateTime.now(ZoneOffset.UTC));
 
         Booking booking = payment.getBooking();
-        if (booking.getStatus() != BookingStatus.CONFIRMED) {
+        if (booking.getStatus() == BookingStatus.CANCELLED) {
             log.info("Booking {} was cancelled while paying; refunding immediately", booking.getId());
             refundForCancelIfPaid(booking);
         } else {
@@ -136,12 +147,17 @@ public class PaymentService {
         if (refundAmount == null || refundAmount.signum() <= 0) {
             return;
         }
-        StripeGateway.RefundResult refund = stripeGateway.refund(new StripeGateway.RefundRequest(
+        if ("RAZORPAY".equals(payment.getProvider())) {
+            payment.setRazorpayRefundId(razorpayGateway.refund(payment.getRazorpayPaymentId(),
+                    toCents(refundAmount), payment.getId().toString()));
+        } else {
+            StripeGateway.RefundResult refund = stripeGateway.refund(new StripeGateway.RefundRequest(
                 payment.getStripePaymentIntentId(),
                 toCents(refundAmount),
                 payment.getCurrency()
         ));
         payment.setStripeRefundId(refund.id());
+        }
         payment.setRefundAmount(refundAmount);
         payment.setRefundedAt(OffsetDateTime.now(ZoneOffset.UTC));
         payment.setStatus(refundAmount.compareTo(payment.getAmount()) >= 0
@@ -169,6 +185,8 @@ public class PaymentService {
     private long toCents(BigDecimal amount) {
         return amount.movePointRight(2).longValueExact();
     }
+
+    private final jakarta.persistence.EntityManager entityManager;
 
     private User findStudentByEmail(String email) {
         User user = userRepository.findByEmail(email)

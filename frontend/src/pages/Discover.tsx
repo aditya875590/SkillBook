@@ -48,7 +48,7 @@ function TutorCard({ tutor }: { tutor: TutorSummary }) {
           <p className="text-sm text-text-secondary">
             {tutor.experienceYears} yr{tutor.experienceYears === 1 ? '' : 's'} exp
             {' · '}
-            <span className="font-medium text-text">${tutor.hourlyRate}/hr</span>
+            <span className="font-medium text-text">₹{tutor.hourlyRate}/hr</span>
           </p>
         </div>
         <span
@@ -218,7 +218,7 @@ function Discover() {
           </div>
           <div>
             <Input
-              label="Max rate ($/hr)"
+              label="Max rate (₹/hr)"
               type="number"
               min="0"
               value={maxRateInput}

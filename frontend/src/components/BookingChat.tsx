@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import api from '../services/api'
 import type { ApiResponse } from '../types'
 import { Button } from './ui/Button'
+import { Avatar } from './ui/Avatar'
 
-interface Message { id: string; senderId: string; body: string }
+interface Message { id: string; senderId: string; body: string; createdAt?: string }
 
 export function BookingChat({ bookingId, userId, partner, direct=false }: { bookingId: string; userId: string; partner: string; direct?: boolean }) {
   const path = direct ? `/inbox/${bookingId}` : `/bookings/${bookingId}/messages`
@@ -14,6 +15,15 @@ export function BookingChat({ bookingId, userId, partner, direct=false }: { book
   const [sendError, setSendError] = useState('')
   const [live, setLive] = useState(false)
   const sequence = useRef(0)
+  const scrollArea = useRef<HTMLOListElement>(null)
+  const follow = useRef(true)
+  const composer = useRef<HTMLFormElement>(null)
+  const [unseen, setUnseen] = useState(false)
+  const latest = messages?.[messages.length - 1]?.id
+  useEffect(() => {
+    if (follow.current && scrollArea.current) scrollArea.current.scrollTop = scrollArea.current.scrollHeight
+    else if (latest) setUnseen(true)
+  }, [latest])
   const refresh = useCallback(async () => {
     const seq = ++sequence.current
     try {
@@ -50,31 +60,58 @@ export function BookingChat({ bookingId, userId, partner, direct=false }: { book
     return () => { stopped = true; sequence.current++; clearInterval(timer); socket?.close() }
   }, [bookingId, direct, refresh])
 
-  return <section className="mt-4 border-t border-border pt-4">
-    <h3 className="text-base font-semibold">Conversation with {partner}</h3>
-    <p className="text-xs text-text-secondary">{live ? 'Live updates' : 'Checking for updates'} · Latest 100 messages</p>
+  return <section className="chat-panel">
+    <header className="chat-heading">
+      <Avatar name={partner} userId={direct ? bookingId : undefined} size="sm" />
+      <div><h3 className="text-base font-semibold">{partner}</h3>
+        <p className="text-xs text-text-secondary">{direct ? 'Direct conversation' : 'Lesson conversation'} · {live ? 'Live updates' : 'Auto-refresh'}</p></div>
+    </header>
     {error && <p role="alert">{error} <button type="button" onClick={refresh} className="underline">Retry</button></p>}
-    <ol aria-label="Chat messages" aria-live="polite" className="my-3 max-h-80 space-y-2 overflow-auto">
-      {messages?.map(m => <li key={m.id} className="rounded-lg bg-surface-input p-3">
-        <strong className="text-xs">{m.senderId === userId ? 'You' : partner}</strong>
-        <p className="whitespace-pre-wrap break-words text-sm">{m.body}</p>
-      </li>)}
+    <ol ref={scrollArea} onScroll={() => {
+      const el = scrollArea.current
+      if (el) { follow.current = el.scrollHeight - el.scrollTop - el.clientHeight < 70; if (follow.current) setUnseen(false) }
+    }} aria-label="Chat messages" aria-live="polite" aria-relevant="additions" className="chat-timeline">
+      {messages?.map((m, i) => {
+        const date = m.createdAt ? new Date(m.createdAt) : null
+        const previous = messages[i - 1]?.createdAt
+        const day = date?.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })
+        const newDay = day && (!previous || new Date(previous).toDateString() !== date?.toDateString())
+        const mine = m.senderId === userId
+        return <li key={m.id}>
+          {newDay && <p className="chat-day">{day}</p>}
+          <div className={`chat-bubble ${mine ? 'chat-bubble-mine' : ''}`}>
+            <strong className="text-xs">{mine ? 'You' : partner}</strong>
+            <p className="whitespace-pre-wrap break-words text-sm">{m.body}</p>
+            {date && <time dateTime={m.createdAt} className="chat-time">{date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time>}
+          </div>
+        </li>
+      })}
+      {!error && !messages?.length && <li className="chat-empty"><span aria-hidden="true">✉</span><h4>{messages ? 'A great lesson starts with a conversation' : 'Loading messages…'}</h4>
+        {messages && <p>Say hello to {partner}, share your goals, or ask a question.</p>}</li>}
     </ol>
-    {!error && !messages?.length && <p className="mb-3 text-sm">{messages ? 'Start the conversation below.' : 'Loading messages…'}</p>}
-    <form onSubmit={async e => {
+    {unseen && <button className="text-sm text-primary underline" onClick={() => {
+      follow.current = true; setUnseen(false)
+      if (scrollArea.current) scrollArea.current.scrollTop = scrollArea.current.scrollHeight
+    }}>New messages ↓</button>}
+    <form ref={composer} className="chat-composer" onSubmit={async e => {
       e.preventDefault()
       if (!draft.trim() || sending) return
       setSending(true); setSendError('')
-      try { await api.post(path, { body: draft.trim() }); setDraft(''); await refresh() }
+      try { await api.post(path, { body: draft.trim() }); setDraft(''); follow.current = true; await refresh() }
       catch { setSendError('Message could not be sent. Please try again.') }
       finally { setSending(false) }
     }}>
       <label className="block text-sm font-semibold">Your message
         <textarea value={draft} onChange={e => setDraft(e.target.value)} maxLength={2000} disabled={sending}
-          className="my-2 block w-full rounded-lg border border-border-input bg-surface-input p-3" />
+          rows={3} placeholder={`Message ${partner}…`}
+          onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); composer.current?.requestSubmit() } }}
+          className="my-2 block w-full resize-y rounded-lg border border-border-input bg-surface p-3 focus:outline-none focus:ring-2 focus:ring-primary-ring" />
       </label>
       {sendError && <p role="alert">{sendError}</p>}
-      <Button type="submit" loading={sending} disabled={!draft.trim()}>Send message</Button>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-xs text-text-secondary">Enter to send · Shift+Enter for a new line<br />{draft.length}/2000 · Latest 100 messages</p>
+        <Button type="submit" loading={sending} disabled={!draft.trim()}>Send message ↗</Button>
+      </div>
     </form>
   </section>
 }

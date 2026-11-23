@@ -10,7 +10,8 @@ public record PaymentInfo(
         String status,
         BigDecimal amount,
         String currency,
-        BigDecimal refundAmount
+        BigDecimal refundAmount,
+        String provider
 ) {
     public static PaymentInfo from(Payment payment) {
         if (payment == null) return null;
@@ -19,7 +20,8 @@ public record PaymentInfo(
                 payment.getStatus().name(),
                 payment.getAmount(),
                 payment.getCurrency(),
-                payment.getRefundAmount()
+                payment.getRefundAmount(),
+                payment.getProvider()
         );
     }
 }

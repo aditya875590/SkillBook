@@ -46,7 +46,7 @@ public class SecurityConfig {
                 .requestMatchers("/error").permitAll()
                 // The WebSocket handshake interceptor authenticates browser upgrades.
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/live/bookings/*").permitAll()
-                .requestMatchers(org.springframework.http.HttpMethod.POST, "/payment/webhook").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.POST, "/payment/webhook", "/payment/razorpay/webhook").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/skills").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/tutors/profile").authenticated()
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/tutors", "/tutors/*").permitAll()

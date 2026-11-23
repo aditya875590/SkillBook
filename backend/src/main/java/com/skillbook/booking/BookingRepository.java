@@ -14,6 +14,9 @@ public interface BookingRepository extends JpaRepository<Booking, UUID> {
 
     Optional<Booking> findByIdAndStudentId(UUID id, UUID studentId);
 
+    @org.springframework.data.jpa.repository.Query(value = "select * from bookings where id = :id for update", nativeQuery = true)
+    Optional<Booking> findByIdForUpdate(@org.springframework.data.repository.query.Param("id") UUID id);
+
     List<Booking> findByStatusAndSlot_EndAtBefore(BookingStatus status, OffsetDateTime endAtBefore);
 
     List<Booking> findByStatusAndSlot_StartAtBetweenAndReminderSentAtIsNull(

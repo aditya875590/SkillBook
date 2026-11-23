@@ -242,7 +242,7 @@ class BookingIntegrationTest {
                 .andExpect(jsonPath("$.data.status").value("CONFIRMED"))
                 .andExpect(jsonPath("$.data.message").value("Looking forward to it!"))
                 .andExpect(jsonPath("$.data.amount").value(40.00))
-                .andExpect(jsonPath("$.data.currency").value("USD"))
+                .andExpect(jsonPath("$.data.currency").value("INR"))
                 .andExpect(jsonPath("$.data.slot.id").value(slotId.toString()));
 
         AvailabilitySlot slot = availabilitySlotRepository.findById(slotId).orElseThrow();

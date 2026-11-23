@@ -26,6 +26,8 @@ function TutorProfilePage() {
   const [error, setError] = useState('')
   const [bookingError, setBookingError] = useState('')
   const [success, setSuccess] = useState('')
+  const [selectedSlot, setSelectedSlot] = useState<AvailabilitySlot | null>(null)
+  const [message, setMessage] = useState('')
 
   useEffect(() => {
     if (!userId) {
@@ -63,9 +65,8 @@ function TutorProfilePage() {
     setBookingError('')
     setSuccess('')
     try {
-      await createBooking({ slotId: slot.id })
-      setSuccess(`Booked with ${profile?.name ?? 'tutor'} — confirmed.`)
-      navigate('/bookings')
+      const booking = await createBooking({ slotId: slot.id, message: message.trim() || undefined })
+      navigate(`/bookings?booked=${booking.id}`)
     } catch (err) {
       setBookingError(err instanceof Error ? err.message : 'Booking failed. Please try again.')
     } finally {
@@ -107,7 +108,7 @@ function TutorProfilePage() {
                   </span>
                 </div>
               <p className="mt-4 text-2xl font-bold text-primary">
-                ${profile.hourlyRate}<span className="text-sm font-normal text-text-secondary"> /hr</span>
+                ₹{profile.hourlyRate}<span className="text-sm font-normal text-text-secondary"> /hr</span>
               </p>
                 <Link className="action mt-5" to={messageUrl}>Message tutor ↗</Link>
               </div>
@@ -139,6 +140,7 @@ function TutorProfilePage() {
               {(!user || isStudentViewer) && (
                 <>
                   <h2 className="mt-8 text-lg font-semibold text-text">Available times</h2>
+                  <p className="mt-1 text-sm text-text-secondary">Choose a time, review your lesson, then pay securely from My Bookings. Times shown in {Intl.DateTimeFormat().resolvedOptions().timeZone}.</p>
                   {success && <Alert type="success">{success}</Alert>}
                   {bookingError && <Alert type="error">{bookingError}</Alert>}
                   {slotsError && <p>We couldn't load availability. You can still message this tutor.</p>}
@@ -160,11 +162,25 @@ function TutorProfilePage() {
                               {new Date(slot.endAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}
                             </p>
                           </div>
-                          <Button loading={bookingSlotId === slot.id} onClick={() => user ? handleBook(slot) : navigate(`/login?tutor=${userId}`)}>{user ? 'Book' : 'Sign in to book'}</Button>
+                          <Button disabled={bookingSlotId !== null} onClick={() => user ? setSelectedSlot(slot) : navigate(`/login?tutor=${userId}`)}>{user ? 'Select time' : 'Sign in to book'}</Button>
                         </li>
                       ))}
                     </ul>
                   )}
+                  {selectedSlot && <section className="mt-5 rounded-xl border border-primary bg-primary/5 p-5" aria-label="Review booking">
+                    <p className="eyebrow">Your next lesson</p>
+                    <h3 className="mt-2 font-semibold">Book a session with {profile.name}</h3>
+                    <p className="mt-2 text-sm">{new Date(selectedSlot.startAt).toLocaleString()} · {Math.round((Date.parse(selectedSlot.endAt) - Date.parse(selectedSlot.startAt)) / 60000)} minutes</p>
+                    <p className="mt-3 text-xl font-bold">{profile.hourlyRate == null ? 'Rate not set' : `₹${(profile.hourlyRate * (Date.parse(selectedSlot.endAt) - Date.parse(selectedSlot.startAt)) / 3600000).toFixed(2)}`}</p>
+                    <label className="mt-4 block text-sm font-medium">What would you like to learn? (optional)
+                      <textarea className="mt-2 block w-full rounded-lg border border-border bg-surface p-3" value={message} onChange={e => setMessage(e.target.value)} maxLength={500} rows={3} placeholder="Share a goal or topic for your lesson…" />
+                    </label>
+                    <p className="my-3 text-xs text-text-secondary">Your booking appears in My Bookings immediately. Paid lessons show payment pending until verified. Cancel more than 24 hours ahead for a full refund; within 24 hours, a 50% fee applies.</p>
+                    <div className="flex gap-2">
+                      <Button disabled={profile.hourlyRate == null} loading={bookingSlotId !== null} onClick={() => handleBook(selectedSlot)}>Confirm booking</Button>
+                      <Button variant="secondary" disabled={bookingSlotId !== null} onClick={() => setSelectedSlot(null)}>Back</Button>
+                    </div>
+                  </section>}
                 </>
               )}
             </div>

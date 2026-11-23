@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { payWithRazorpay } from '../services/payments'
 import { AppShell } from '../components/AppShell'
 import { BookingChat } from '../components/BookingChat'
 import { LessonTools } from '../components/LessonTools'
@@ -44,7 +46,7 @@ function canCancel(booking: Booking): boolean {
 }
 
 function canPay(booking: Booking): boolean {
-  if (booking.status !== 'CONFIRMED' || booking.amount <= 0) return false
+  if (booking.status !== 'CONFIRMED' || booking.amount <= 0 || Date.parse(booking.slot.startAt) <= Date.now()) return false
   if (!booking.payment) return true
   return booking.payment.status === 'PENDING' || booking.payment.status === 'FAILED'
 }
@@ -66,6 +68,10 @@ function MyBookingsPage() {
   const [cancellingId, setCancellingId] = useState<string | null>(null)
   const [payingId, setPayingId] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const [params] = useSearchParams()
+  const [success, setSuccess] = useState('')
+  const [provider, setProvider] = useState<'RAZORPAY' | 'STRIPE'>('RAZORPAY')
+  const [filter, setFilter] = useState<'ALL' | Booking['status']>('ALL')
 
   const load = useCallback(() => {
     setLoading(true)
@@ -110,6 +116,12 @@ function MyBookingsPage() {
     setPayingId(booking.id)
     setError('')
     try {
+      if ((booking.payment?.provider || provider) === 'RAZORPAY') {
+        const paid = await payWithRazorpay(booking.id)
+        setSuccess(paid ? 'Payment verified. Your lesson is booked and paid!' : 'Checkout closed. Your booking is saved; you can retry payment here.')
+        load()
+        return
+      }
       const result = await createCheckout(booking.id)
       if (result.checkoutUrl) {
         window.location.assign(result.checkoutUrl)
@@ -141,12 +153,28 @@ function MyBookingsPage() {
     <AppShell>
       <div className="mx-auto max-w-3xl">
         <header className="workspace-head"><p className="eyebrow">{role === 'TUTOR' ? 'Tutor studio' : 'Student notebook'}</p><h1>My bookings</h1></header>
+        {params.get('booked') && bookings.some(b => b.id === params.get('booked')) && <Alert type="success">Booking saved! Your teacher and session details are below. Complete payment for a paid lesson.</Alert>}
+        {params.get('payment') === 'success' && <Alert type="success">Checkout completed. Payment status updates after the payment provider confirms it.</Alert>}
+        {params.get('payment') === 'cancelled' && <Alert type="info">Checkout cancelled. Your booking is saved and you can retry payment.</Alert>}
+        {success && <Alert type="success" onDismiss={() => setSuccess('')}>{success}</Alert>}
+        <div className="my-4 flex flex-wrap items-end justify-between gap-3">
+          <label className="text-sm font-medium">Show lessons
+            <select className="ml-2 rounded-lg border border-border bg-surface p-2" value={filter} onChange={e => setFilter(e.target.value as typeof filter)}>
+              <option value="ALL">All lessons</option><option value="CONFIRMED">Scheduled</option><option value="COMPLETED">Completed</option><option value="CANCELLED">Cancelled</option>
+            </select>
+          </label>
+          {role === 'STUDENT' && <label className="text-sm font-medium">Payment method
+            <select className="ml-2 rounded-lg border border-border bg-surface p-2" disabled={payingId !== null} value={provider} onChange={e => setProvider(e.target.value as typeof provider)}>
+              <option value="RAZORPAY">Razorpay</option><option value="STRIPE">Stripe</option>
+            </select>
+          </label>}
+        </div>
 
         {error && <Alert type="error">{error}</Alert>}
         {role === 'TUTOR' && !loading && !error && <section aria-label="Tutor analytics" className="my-4 grid gap-2 rounded-xl border border-border bg-surface p-4 sm:grid-cols-3">
           <p><b>{bookings.filter(b=>b.status==='CONFIRMED').length}</b> scheduled</p>
           <p><b>{bookings.filter(b=>b.status==='COMPLETED').length}</b> completed</p>
-          <p><b>{formatMoney(bookings.reduce((s,b)=>s+(b.payment && ['PAID','PARTIALLY_REFUNDED','REFUNDED'].includes(b.payment.status)?b.payment.amount-(b.payment.refundAmount||0):0),0),'USD')}</b> net payments</p></section>}
+          <div>{[...new Set(bookings.map(b => b.currency))].map(currency => <p key={currency}><b>{formatMoney(bookings.filter(b => b.currency === currency).reduce((s,b)=>s+(b.payment && ['PAID','PARTIALLY_REFUNDED','REFUNDED'].includes(b.payment.status)?b.payment.amount-(b.payment.refundAmount||0):0),0),currency)}</b> net payments</p>)}</div></section>}
 
         {loading ? (
           <div className="flex justify-center py-20 text-text-secondary">
@@ -155,17 +183,19 @@ function MyBookingsPage() {
         ) : bookings.length === 0 ? (
           <div className="mt-4 rounded-xl border border-border bg-surface p-6 text-center text-sm text-text-secondary shadow-sm">
             {role === 'TUTOR' ? 'Your booked lessons will appear here.' : 'You have no bookings yet. Find a tutor to book a session.'}
+            {role === 'STUDENT' && <Link className="mt-3 block text-primary underline" to="/discover">Find a teacher</Link>}
           </div>
         ) : (
           <ul className="mt-4 space-y-4">
-            {bookings.map((booking) => (
+            {bookings.filter(b => filter === 'ALL' || b.status === filter).map((booking) => (
               <li
                 key={booking.id}
+                id={`booking-${booking.id}`}
                 className="rounded-xl border border-border bg-surface p-5 shadow-sm"
               >
-                <div className="flex items-start justify-between gap-4">
+                <div className="flex flex-col items-start justify-between gap-4 sm:flex-row">
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Avatar size="sm" {...(role === 'TUTOR' ? {userId:booking.student.id,name:booking.student.name} : {userId:booking.tutor.id,name:booking.tutor.name})}/>
                       <h2 className="m-0 text-base font-semibold text-text">
                         {role === 'TUTOR' ? booking.student.name : booking.tutor.name}
@@ -200,6 +230,7 @@ function MyBookingsPage() {
                           )}`}
                       </p>
                     )}
+                    {!booking.payment && <p className="text-xs text-text-secondary">{booking.amount > 0 ? 'Payment pending' : 'Free lesson'}</p>}
                     {booking.message && (
                       <p className="mt-2 text-sm italic text-text-secondary">
                         "{booking.message}"
@@ -219,7 +250,7 @@ function MyBookingsPage() {
                         </p>
                       )}
                   </div>
-                  <div className="flex shrink-0 flex-col items-end gap-2">
+                  <div className="flex shrink-0 flex-wrap gap-2 sm:flex-col sm:items-end">
                     <Button variant="secondary" aria-expanded={openChat === booking.id}
                       onClick={() => setOpenChat(openChat === booking.id ? null : booking.id)}>
                       {openChat === booking.id ? 'Close chat' : 'Chat'}
@@ -228,9 +259,10 @@ function MyBookingsPage() {
                       <Button
                         variant="primary"
                         loading={payingId === booking.id}
+                        disabled={payingId !== null}
                         onClick={() => handlePay(booking)}
                       >
-                        Pay
+                        Pay with {(booking.payment?.provider || provider) === 'RAZORPAY' ? 'Razorpay' : 'Stripe'}
                       </Button>
                     )}
                     {role === 'STUDENT' && canCancel(booking) && (
@@ -251,6 +283,7 @@ function MyBookingsPage() {
             ))}
           </ul>
         )}
+        {!loading && bookings.length > 0 && !bookings.some(b => filter === 'ALL' || b.status === filter) && <p className="py-8 text-center text-text-secondary">No lessons in this category.</p>}
       </div>
     </AppShell>
   )

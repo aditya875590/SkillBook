@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react'
 
 interface AlertProps {
-  type: 'error' | 'success'
+  type: 'error' | 'success' | 'info'
   children: ReactNode
   onDismiss?: () => void
 }
 
 const typeClasses = {
+  info: 'bg-surface-input border-border text-text-secondary',
   error: 'bg-error-bg border-error text-error',
   success: 'bg-success-bg border-success text-success',
 }

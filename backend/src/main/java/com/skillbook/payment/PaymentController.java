@@ -20,6 +20,27 @@ import java.util.UUID;
 public class PaymentController {
 
     private final PaymentService paymentService;
+    private final RazorpayService razorpayService;
+
+    @PostMapping("/bookings/{bookingId}/razorpay/order")
+    @PreAuthorize("hasRole('STUDENT')")
+    public ApiResponse<RazorpayService.Order> razorpayOrder(Authentication authentication, @PathVariable UUID bookingId) {
+        return ApiResponse.ok(razorpayService.checkout(authentication.getName(), bookingId));
+    }
+
+    @PostMapping("/bookings/{bookingId}/razorpay/verify")
+    @PreAuthorize("hasRole('STUDENT')")
+    public ApiResponse<Void> razorpayVerify(Authentication authentication, @PathVariable UUID bookingId,
+                                          @RequestBody RazorpayService.Verification verification) {
+        razorpayService.verify(authentication.getName(), bookingId, verification);
+        return ApiResponse.ok(null);
+    }
+
+    @PostMapping("/payment/razorpay/webhook")
+    public ApiResponse<Void> razorpayWebhook(@RequestBody String payload, @RequestHeader("X-Razorpay-Signature") String signature) {
+        razorpayService.webhook(payload, signature);
+        return ApiResponse.ok(null);
+    }
 
     @PostMapping("/bookings/{bookingId}/checkout")
     @PreAuthorize("hasRole('STUDENT')")

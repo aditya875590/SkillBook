@@ -73,6 +73,120 @@ class PaymentIntegrationTest {
     @MockBean
     private StripeGateway stripeGateway;
 
+    @MockBean
+    private RazorpayGateway razorpayGateway;
+
+    @Test
+    void razorpayVerifiedPaymentAppearsForStudentAndTutorAndRefunds() throws Exception {
+        String tutor = tutorToken();
+        setHourlyRate(tutor, 500);
+        String student = studentToken();
+        UUID booking = createBooking(student, createSlot(tutor, nowPlusHoursIso(72), nowPlusHoursIso(73)));
+        when(razorpayGateway.keyId()).thenReturn("rzp_test_public");
+        when(razorpayGateway.createOrder(org.mockito.ArgumentMatchers.eq(50000L), org.mockito.ArgumentMatchers.eq("INR"), anyString()))
+                .thenReturn(objectMapper.readTree("{\"id\":\"order_test\"}"));
+        mockMvc.perform(post("/bookings/" + booking + "/razorpay/order")
+                .header("Authorization", "Bearer " + student))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.currency").value("INR"));
+        mockMvc.perform(post("/bookings/" + booking + "/razorpay/order")
+                .header("Authorization", "Bearer " + student)).andExpect(status().isOk());
+        verify(razorpayGateway, org.mockito.Mockito.times(1)).createOrder(org.mockito.ArgumentMatchers.eq(50000L),
+                org.mockito.ArgumentMatchers.eq("INR"), anyString());
+        when(razorpayGateway.payment("pay_test")).thenReturn(objectMapper.readTree(
+                "{\"id\":\"pay_test\",\"order_id\":\"order_test\",\"amount\":50000,\"currency\":\"INR\",\"status\":\"captured\"}"));
+        String verification = "{\"razorpay_order_id\":\"order_test\",\"razorpay_payment_id\":\"pay_test\",\"razorpay_signature\":\"signed\"}";
+        for (int i = 0; i < 2; i++) {
+            mockMvc.perform(post("/bookings/" + booking + "/razorpay/verify").header("Authorization", "Bearer " + student)
+                    .contentType(MediaType.APPLICATION_JSON).content(verification)).andExpect(status().isOk());
+        }
+        for (String token : new String[]{student, tutor}) {
+            mockMvc.perform(get("/bookings").header("Authorization", "Bearer " + token))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].payment.status").value("PAID"))
+                    .andExpect(jsonPath("$.data[0].payment.provider").value("RAZORPAY"));
+        }
+        when(razorpayGateway.refund(org.mockito.ArgumentMatchers.eq("pay_test"), org.mockito.ArgumentMatchers.eq(50000L), anyString()))
+                .thenReturn("rfnd_test");
+        mockMvc.perform(post("/bookings/" + booking + "/cancel").header("Authorization", "Bearer " + student))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.payment.status").value("REFUNDED"));
+    }
+
+    @Test
+    void razorpayRejectsOtherStudentsAndMismatchedOrUncapturedPayments() throws Exception {
+        String tutor = tutorToken();
+        setHourlyRate(tutor, 500);
+        String student = studentToken();
+        String stranger = secondStudentToken();
+        UUID booking = createBooking(student, createSlot(tutor, nowPlusHoursIso(72), nowPlusHoursIso(73)));
+        mockMvc.perform(post("/bookings/" + booking + "/razorpay/order").header("Authorization", "Bearer " + stranger))
+                .andExpect(status().isNotFound());
+        when(razorpayGateway.createOrder(org.mockito.ArgumentMatchers.eq(50000L), org.mockito.ArgumentMatchers.eq("INR"), anyString()))
+                .thenReturn(objectMapper.readTree("{\"id\":\"order_test\"}"));
+        mockMvc.perform(post("/bookings/" + booking + "/razorpay/order").header("Authorization", "Bearer " + student))
+                .andExpect(status().isOk());
+        for (String details : new String[]{
+                "\"amount\":1,\"currency\":\"INR\",\"status\":\"captured\"",
+                "\"amount\":50000,\"currency\":\"USD\",\"status\":\"captured\"",
+                "\"amount\":50000,\"currency\":\"INR\",\"status\":\"authorized\""}) {
+            when(razorpayGateway.payment("pay_test")).thenReturn(objectMapper.readTree(
+                    "{\"id\":\"pay_test\",\"order_id\":\"order_test\"," + details + "}"));
+            mockMvc.perform(post("/bookings/" + booking + "/razorpay/verify").header("Authorization", "Bearer " + student)
+                    .contentType(MediaType.APPLICATION_JSON).content(
+                            "{\"razorpay_order_id\":\"order_test\",\"razorpay_payment_id\":\"pay_test\",\"razorpay_signature\":\"signed\"}"))
+                    .andExpect(status().is4xxClientError());
+        }
+        assertThat(paymentRepository.findByBookingId(booking).orElseThrow().getStatus()).isEqualTo(PaymentStatus.PENDING);
+        mockMvc.perform(post("/bookings/" + booking + "/checkout").header("Authorization", "Bearer " + student))
+                .andExpect(status().is4xxClientError());
+    }
+
+    @Test
+    void stripeRetriesReuseAnOpenCheckout() throws Exception {
+        String tutor = tutorToken();
+        setHourlyRate(tutor, 500);
+        String student = studentToken();
+        UUID booking = createBooking(student, createSlot(tutor, nowPlusHoursIso(72), nowPlusHoursIso(73)));
+        stubCheckoutSession();
+        mockMvc.perform(post("/bookings/" + booking + "/checkout").header("Authorization", "Bearer " + student))
+                .andExpect(status().isOk());
+        when(stripeGateway.reusableCheckoutSession(SESSION_ID))
+                .thenReturn(new StripeGateway.CheckoutSessionResult(CHECKOUT_URL, SESSION_ID));
+        mockMvc.perform(post("/bookings/" + booking + "/checkout").header("Authorization", "Bearer " + student))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.checkoutUrl").value(CHECKOUT_URL));
+        verify(stripeGateway, org.mockito.Mockito.times(1)).createCheckoutSession(any());
+    }
+
+    @Test
+    void razorpayWebhookRecoversClosedBrowserAndDuplicateDeliveryIsSafe() throws Exception {
+        String tutor = tutorToken();
+        setHourlyRate(tutor, 500);
+        String student = studentToken();
+        UUID booking = createBooking(student, createSlot(tutor, nowPlusHoursIso(72), nowPlusHoursIso(73)));
+        when(razorpayGateway.createOrder(org.mockito.ArgumentMatchers.eq(50000L), org.mockito.ArgumentMatchers.eq("INR"), anyString()))
+                .thenReturn(objectMapper.readTree("{\"id\":\"order_webhook\"}"));
+        mockMvc.perform(post("/bookings/" + booking + "/razorpay/order").header("Authorization", "Bearer " + student))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/bookings/" + booking + "/cancel").header("Authorization", "Bearer " + student))
+                .andExpect(status().isOk());
+        when(razorpayGateway.refund(org.mockito.ArgumentMatchers.eq("pay_webhook"), org.mockito.ArgumentMatchers.eq(50000L), anyString()))
+                .thenReturn("rfnd_webhook");
+        String payload = """
+                {"event":"payment.captured","payload":{"payment":{"entity":
+                  {"id":"pay_webhook","order_id":"order_webhook","amount":50000,"currency":"INR","status":"captured"}
+                }}}
+                """;
+        for (int i = 0; i < 2; i++) {
+            mockMvc.perform(post("/payment/razorpay/webhook").header("X-Razorpay-Signature", "verified")
+                    .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isOk());
+        }
+        assertThat(paymentRepository.findByBookingId(booking).orElseThrow().getStatus()).isEqualTo(PaymentStatus.REFUNDED);
+        verify(razorpayGateway, org.mockito.Mockito.times(1)).refund(org.mockito.ArgumentMatchers.eq("pay_webhook"),
+                org.mockito.ArgumentMatchers.eq(50000L), anyString());
+        org.mockito.Mockito.doThrow(new PaymentSignatureException("Bad signature", new IllegalArgumentException()))
+                .when(razorpayGateway).verifyWebhook(payload, "bad");
+        mockMvc.perform(post("/payment/razorpay/webhook").header("X-Razorpay-Signature", "bad")
+                .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isUnauthorized());
+    }
+
     @BeforeEach
     void setUp() {
         paymentRepository.deleteAll();

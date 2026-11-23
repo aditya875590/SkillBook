@@ -140,7 +140,7 @@ function TutorSetup() {
               placeholder="0"
             />
             <Input
-              label="Hourly rate ($)"
+              label="Hourly rate (₹ INR)"
               type="number"
               min={0}
               step="0.01"

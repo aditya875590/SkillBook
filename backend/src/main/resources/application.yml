@@ -60,7 +60,12 @@ jwt:
 stripe:
   secret-key: ${STRIPE_SECRET_KEY:}
   webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
-  return-url: ${STRIPE_RETURN_URL:http://localhost:5173/bookings}
+  return-url: ${STRIPE_RETURN_URL:http://localhost:5191/bookings}
+
+razorpay:
+  key-id: ${RAZORPAY_KEY_ID:}
+  key-secret: ${RAZORPAY_KEY_SECRET:}
+  webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
 
 mail:
   enabled: ${MAIL_ENABLED:false}

@@ -130,3 +130,29 @@ button:focus-visible {
   .auth-spread h2,.auth-spread aside img {display:none}
   .auth-spread {min-height:0}
 }
+/* Messaging workspace */
+.inbox-layout { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 2.4fr); margin: 1.5rem 0; border: 1px solid var(--color-border); border-radius: 1rem; overflow: hidden; background: var(--color-surface); }
+.inbox-sidebar { padding: 1.25rem; border-right: 1px solid var(--color-border); }
+.inbox-thread { min-width: 0; }
+.conversation-item { display: flex; align-items: center; gap: .75rem; width: 100%; padding: .85rem; border-radius: .75rem; margin-bottom: .4rem; }
+.conversation-item:hover, .conversation-active { background: var(--color-surface-input); }
+.conversation-active { box-shadow: inset 3px 0 var(--color-primary); }
+.chat-panel { margin-top: 1rem; border: 1px solid var(--color-border); border-radius: 1rem; overflow: hidden; }
+.inbox-thread .chat-panel { margin: 0; border: 0; border-radius: 0; }
+.chat-heading { display: flex; align-items: center; gap: .75rem; padding: 1.25rem; border-bottom: 1px solid var(--color-border); }
+.chat-timeline { height: 360px; overflow-y: auto; padding: 1.25rem; background: var(--color-surface-input); }
+.inbox-thread .chat-timeline { height: min(52vh, 520px); min-height: 300px; }
+.chat-bubble { width: fit-content; max-width: 85%; margin: .65rem 0; padding: .8rem 1rem; border-radius: 1rem 1rem 1rem .2rem; background: var(--color-surface); border: 1px solid var(--color-border); }
+.chat-bubble-mine { margin-left: auto; border-radius: 1rem 1rem .2rem 1rem; background: var(--color-primary); color: var(--color-text-on-primary); }
+.chat-bubble p { margin-top: .25rem; overflow-wrap: anywhere; }
+.chat-time { display: block; text-align: right; font-size: .65rem; margin-top: .45rem; opacity: .8; }
+.chat-day { text-align: center; font-size: .7rem; color: var(--color-text-secondary); margin: 1rem 0; }
+.chat-composer { padding: 1rem 1.25rem; border-top: 1px solid var(--color-border); }
+.chat-empty { padding: 3rem 1rem; text-align: center; color: var(--color-text-secondary); }
+.chat-empty > span { display: block; font-size: 2.5rem; margin-bottom: 1rem; color: var(--color-primary); }
+.chat-empty h2, .chat-empty h4 { font-size: 1.1rem; font-weight: 600; color: var(--color-text); margin-bottom: .75rem; }
+@media (max-width: 700px) {
+  .inbox-layout { grid-template-columns: 1fr; }
+  .inbox-sidebar { border-right: 0; border-bottom: 1px solid var(--color-border); max-height: 280px; overflow-y: auto; }
+  .chat-bubble { max-width: 92%; }
+}

@@ -11,6 +11,8 @@ public interface StripeGateway {
 
     CheckoutSessionResult createCheckoutSession(CheckoutRequest request);
 
+    CheckoutSessionResult reusableCheckoutSession(String sessionId);
+
     RefundResult refund(RefundRequest request);
 
     /**

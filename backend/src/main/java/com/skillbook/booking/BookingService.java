@@ -58,6 +58,7 @@ public class BookingService {
         BigDecimal amount = computeAmount(slot);
 
         Booking booking = new Booking(student, slot, request.message(), amount);
+        booking.setCurrency("INR");
         booking = bookingRepository.save(booking);
         slot.setStatus(AvailabilitySlotStatus.BOOKED);
         notificationService.notifyBookingCreated(booking);
@@ -87,6 +88,8 @@ public class BookingService {
     @Transactional
     public BookingResponse cancelBooking(String email, UUID bookingId) {
         User student = findStudentByEmail(email);
+        bookingRepository.findByIdForUpdate(bookingId)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking", "id", bookingId));
         Booking booking = bookingRepository.findByIdAndStudentId(bookingId, student.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Booking", "id", bookingId));
         if (booking.getStatus() != BookingStatus.CONFIRMED) {
