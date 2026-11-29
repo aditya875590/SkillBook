@@ -61,6 +61,7 @@ public class PaymentService {
         if (booking.getAmount().signum() == 0) {
             return new CheckoutResponse(null, PaymentStatus.PAID.name());
         }
+        if (!booking.isPaymentRequired()) throw new IllegalStateException("No payment is required for this booking");
 
         Payment payment = paymentRepository.findByBookingId(bookingId).orElse(null);
         if (payment != null && !"STRIPE".equals(payment.getProvider()))

@@ -9,6 +9,7 @@ import TutorSetup from './pages/TutorSetup'
 import TutorAvailabilityPage from './pages/TutorAvailabilityPage'
 import TutorProfilePage from './pages/TutorProfilePage'
 import MyBookingsPage from './pages/MyBookingsPage'
+import AdminAccounts from './pages/AdminAccounts'
 
 function App() {
   return (
@@ -22,6 +23,7 @@ function App() {
       <Route path="/bookings" element={<MyBookingsPage />} />
       <Route path="/" element={<Home />} />
       <Route path="/account" element={<Account />} />
+      <Route path="/admin/accounts" element={<AdminAccounts />} />
       <Route path="/inbox" element={<Inbox />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

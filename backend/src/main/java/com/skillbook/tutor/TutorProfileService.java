@@ -54,6 +54,7 @@ public class TutorProfileService {
         public TutorProfileResponse getByUserId(UUID userId) {
                 User user = userRepository.findById(userId)
                                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", userId));
+                if (!user.isActive()) throw new ResourceNotFoundException("Teacher is no longer available");
 
                 TutorProfile profile = user.getTutorProfile();
                 if (profile == null) {

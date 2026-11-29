@@ -19,7 +19,7 @@ public interface TutorProfileRepository extends JpaRepository<TutorProfile, UUID
     @Query(value = """
             select distinct tp from TutorProfile tp
             join fetch tp.user u
-            where (:qLike is null or lower(u.name) like :qLike
+            where u.active = true and (:qLike is null or lower(u.name) like :qLike
                 or lower(coalesce(tp.bio, '')) like :qLike
                 or exists (
                     select 1 from SkillOffered so where so.tutor.id = u.id
@@ -36,7 +36,7 @@ public interface TutorProfileRepository extends JpaRepository<TutorProfile, UUID
             countQuery = """
             select count(distinct tp) from TutorProfile tp
             join tp.user u
-            where (:qLike is null or lower(u.name) like :qLike
+            where u.active = true and (:qLike is null or lower(u.name) like :qLike
                 or lower(coalesce(tp.bio, '')) like :qLike
                 or exists (
                     select 1 from SkillOffered so where so.tutor.id = u.id

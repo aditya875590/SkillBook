@@ -28,6 +28,8 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class BookingService {
+    @org.springframework.beans.factory.annotation.Value("${app.booking.payments-enabled:true}")
+    private boolean paymentsEnabled;
 
     private static final int FULL_REFUND_WINDOW_HOURS = 24;
     private static final int REMINDER_WINDOW_HOURS = 24;
@@ -40,12 +42,19 @@ public class BookingService {
     private final BookingRepository bookingRepository;
     private final PaymentService paymentService;
     private final NotificationService notificationService;
+    private final jakarta.persistence.EntityManager entityManager;
 
     @Transactional
     public BookingResponse createBooking(String email, BookingCreateRequest request) {
         User student = findStudentByEmail(email);
+        student = userRepository.lockById(student.getId()).orElseThrow();
+        entityManager.refresh(student);
+        if (!student.isActive()) throw new IllegalStateException("Account is deactivated");
         AvailabilitySlot slot = slotRepository.findByIdForUpdate(request.slotId())
                 .orElseThrow(() -> new ResourceNotFoundException("AvailabilitySlot", "id", request.slotId()));
+        User tutor = userRepository.lockById(slot.getTutor().getId()).orElseThrow();
+        entityManager.refresh(tutor);
+        if (!tutor.isActive()) throw new IllegalStateException("This teacher is no longer available");
 
         if (slot.getStatus() != AvailabilitySlotStatus.AVAILABLE) {
             throw new IllegalStateException("Slot is no longer available");
@@ -58,6 +67,7 @@ public class BookingService {
         BigDecimal amount = computeAmount(slot);
 
         Booking booking = new Booking(student, slot, request.message(), amount);
+        booking.setPaymentRequired(paymentsEnabled && amount.signum() > 0);
         booking.setCurrency("INR");
         booking = bookingRepository.save(booking);
         slot.setStatus(AvailabilitySlotStatus.BOOKED);
@@ -111,6 +121,7 @@ public class BookingService {
             refund = booking.getAmount().subtract(fee);
         }
 
+        if (!booking.isPaymentRequired()) { fee = BigDecimal.ZERO; refund = BigDecimal.ZERO; }
         booking.setCancellationFee(fee);
         booking.setRefundAmount(refund);
         booking.setCancelledAt(now);

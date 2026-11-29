@@ -21,7 +21,8 @@ public record BookingResponse(
         BookingStudentInfo student,
         BookingTutorInfo tutor,
         PaymentInfo payment,
-        String meetingUrl
+        String meetingUrl,
+        boolean paymentRequired
 ) {
     public static BookingResponse from(Booking booking) {
         return from(booking, null);
@@ -43,7 +44,8 @@ public record BookingResponse(
                 BookingStudentInfo.from(booking.getStudent()),
                 BookingTutorInfo.from(booking.getSlot().getTutor()),
                 payment,
-                booking.getStatus() == com.skillbook.booking.BookingStatus.CONFIRMED ? booking.getMeetingUrl() : null
+                booking.getStatus() == com.skillbook.booking.BookingStatus.CONFIRMED ? booking.getMeetingUrl() : null,
+                booking.isPaymentRequired()
         );
     }
 }

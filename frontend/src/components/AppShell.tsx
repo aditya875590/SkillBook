@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { DarkModeToggle } from './ui/DarkModeToggle'
@@ -12,6 +12,10 @@ function AppShell({ children, photoVersion = 0 }: { children: ReactNode; photoVe
   const location = useLocation()
   const [mobileOpen, setMobileOpen] = useState(false)
   const user = getStoredUser()
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+    setMobileOpen(false)
+  }, [location.pathname])
 
   const [logoutError,setLogoutError] = useState('')
   const handleLogout = async () => {
@@ -21,12 +25,11 @@ function AppShell({ children, photoVersion = 0 }: { children: ReactNode; photoVe
 
   const navLinks = user
     ? [
+        ...(user.role === 'ADMIN' ? [{to:'/admin/accounts',label:'Manage accounts'}] : []),
         ...(user.role !== 'TUTOR' ? [{ to: '/discover', label: 'Find a Tutor' }] : []),
         ...(user.role !== 'ADMIN' ? [{to:'/inbox',label:'Messages'}] : []),
-        {to:'/account',label:'Account & DP'},
         ...(user.role === 'TUTOR'
           ? [
-              { to: '/tutor/setup', label: 'My Profile' },
               { to: '/tutor/availability', label: 'Availability' },
             ]
           : []),
@@ -40,7 +43,8 @@ function AppShell({ children, photoVersion = 0 }: { children: ReactNode; photoVe
 
   return (
     <div className="site min-h-screen bg-surface-secondary">
-      <header className="sticky top-0 z-30 border-b border-border bg-surface/80 backdrop-blur-md">
+      <a href="#main-content" className="skip-link">Skip to content</a>
+      <header className="site-header sticky top-0 z-30 border-b border-border bg-surface/80 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
           <Brand />
 
@@ -48,7 +52,9 @@ function AppShell({ children, photoVersion = 0 }: { children: ReactNode; photoVe
             {navLinks.map((link) => (
               <Link
                 key={link.to}
-                to={link.to}
+                 to={link.to}
+                  aria-current={isActive(link.to) ? 'page' : undefined}
+                 onClick={() => { if (link.to === '/inbox') window.scrollTo({top:0,left:0,behavior:'instant'}) }}
                 className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors no-underline ${
                   isActive(link.to)
                     ? 'bg-primary/10 text-primary'
@@ -64,17 +70,10 @@ function AppShell({ children, photoVersion = 0 }: { children: ReactNode; photoVe
             <DarkModeToggle />
             {user ? (
               <>
-                 <NotificationBell />
-                {(user.role === 'STUDENT' || user.role === 'TUTOR') && (
-                  <Link to="/account#profile-photo" aria-label="Add or change DP" title="Add or change DP"
-                    className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-                    <Avatar name={user.name} userId={user.id} version={photoVersion} size="sm"/>
-                  </Link>
-                )}
-                <span className="hidden text-sm font-medium text-text-secondary lg:inline">
-                  {user.name}
-                </span>
-                <div className="h-5 w-px bg-border hidden sm:block" />
+                  <NotificationBell />
+                <Link to="/account" aria-label="My account" className="nav-avatar rounded-full p-1" title="My account">
+                  <Avatar name={user.name} userId={user.id} version={photoVersion} size="sm" />
+                </Link>
                 <button
                   type="button"
                   onClick={handleLogout}
@@ -98,6 +97,8 @@ function AppShell({ children, photoVersion = 0 }: { children: ReactNode; photoVe
               className="ml-1 rounded-lg p-2 text-text-secondary hover:bg-surface-input md:hidden"
               aria-label="Toggle menu"
               aria-expanded={mobileOpen}
+              aria-controls="mobile-navigation"
+              onKeyDown={(event) => { if (event.key === 'Escape') setMobileOpen(false) }}
             >
               <svg className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
                 {mobileOpen ? (
@@ -111,12 +112,16 @@ function AppShell({ children, photoVersion = 0 }: { children: ReactNode; photoVe
         </div>
 
         {mobileOpen && (
-          <nav className="border-t border-border bg-surface px-4 pb-4 pt-2 md:hidden" aria-label="Mobile navigation">
+          <nav id="mobile-navigation" className="border-t border-border bg-surface px-4 pb-4 pt-2 md:hidden" aria-label="Mobile navigation">
             {navLinks.map((link) => (
               <Link
                 key={link.to}
                 to={link.to}
-                onClick={() => setMobileOpen(false)}
+                aria-current={isActive(link.to) ? 'page' : undefined}
+                onClick={() => {
+                  setMobileOpen(false)
+                  if (link.to === '/inbox') window.scrollTo({top:0,left:0,behavior:'instant'})
+                }}
                 className={`block rounded-lg px-3 py-2.5 text-sm font-medium no-underline ${
                   isActive(link.to)
                     ? 'bg-primary/10 text-primary'
@@ -130,7 +135,7 @@ function AppShell({ children, photoVersion = 0 }: { children: ReactNode; photoVe
         )}
       </header>
 
-      <main className="site-main mx-auto w-full max-w-6xl px-4 py-8">{logoutError && <p role="alert">{logoutError}</p>}{children}</main>
+      <main id="main-content" tabIndex={-1} className="site-main mx-auto w-full max-w-6xl px-4 py-8">{logoutError && <p role="alert">{logoutError}</p>}{children}</main>
 
       <footer className="border-t border-border bg-surface">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-6">

@@ -46,7 +46,7 @@ function canCancel(booking: Booking): boolean {
 }
 
 function canPay(booking: Booking): boolean {
-  if (booking.status !== 'CONFIRMED' || booking.amount <= 0 || Date.parse(booking.slot.startAt) <= Date.now()) return false
+  if (!booking.paymentRequired || booking.status !== 'CONFIRMED' || booking.amount <= 0 || Date.parse(booking.slot.startAt) <= Date.now()) return false
   if (!booking.payment) return true
   return booking.payment.status === 'PENDING' || booking.payment.status === 'FAILED'
 }
@@ -153,7 +153,7 @@ function MyBookingsPage() {
     <AppShell>
       <div className="mx-auto max-w-3xl">
         <header className="workspace-head"><p className="eyebrow">{role === 'TUTOR' ? 'Tutor studio' : 'Student notebook'}</p><h1>My bookings</h1></header>
-        {params.get('booked') && bookings.some(b => b.id === params.get('booked')) && <Alert type="success">Booking saved! Your teacher and session details are below. Complete payment for a paid lesson.</Alert>}
+        {params.get('booked') && bookings.some(b => b.id === params.get('booked')) && <Alert type="success">Booking saved! Your session is confirmed and your teacher has been notified. {bookings.find(b => b.id === params.get('booked'))?.paymentRequired ? 'Payment details are below.' : 'No payment is required.'}</Alert>}
         {params.get('payment') === 'success' && <Alert type="success">Checkout completed. Payment status updates after the payment provider confirms it.</Alert>}
         {params.get('payment') === 'cancelled' && <Alert type="info">Checkout cancelled. Your booking is saved and you can retry payment.</Alert>}
         {success && <Alert type="success" onDismiss={() => setSuccess('')}>{success}</Alert>}
@@ -163,7 +163,7 @@ function MyBookingsPage() {
               <option value="ALL">All lessons</option><option value="CONFIRMED">Scheduled</option><option value="COMPLETED">Completed</option><option value="CANCELLED">Cancelled</option>
             </select>
           </label>
-          {role === 'STUDENT' && <label className="text-sm font-medium">Payment method
+          {role === 'STUDENT' && bookings.some(canPay) && <label className="text-sm font-medium">Payment method
             <select className="ml-2 rounded-lg border border-border bg-surface p-2" disabled={payingId !== null} value={provider} onChange={e => setProvider(e.target.value as typeof provider)}>
               <option value="RAZORPAY">Razorpay</option><option value="STRIPE">Stripe</option>
             </select>
@@ -215,7 +215,7 @@ function MyBookingsPage() {
                       })}
                     </p>
                     <p className="mt-1 text-sm font-semibold text-text">
-                      {formatMoney(booking.amount, booking.currency)}
+                      {booking.paymentRequired ? formatMoney(booking.amount, booking.currency) : 'No payment required'}
                     </p>
                     {booking.payment && (
                       <p
@@ -230,7 +230,7 @@ function MyBookingsPage() {
                           )}`}
                       </p>
                     )}
-                    {!booking.payment && <p className="text-xs text-text-secondary">{booking.amount > 0 ? 'Payment pending' : 'Free lesson'}</p>}
+                    {!booking.payment && booking.paymentRequired && <p className="text-xs text-text-secondary">Payment pending</p>}
                     {booking.message && (
                       <p className="mt-2 text-sm italic text-text-secondary">
                         "{booking.message}"

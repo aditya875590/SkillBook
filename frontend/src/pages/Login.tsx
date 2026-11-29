@@ -13,7 +13,14 @@ function Login() {
   const [params] = useSearchParams()
   const tutor = params.get('tutor')
   const destination = tutor && /^[a-f0-9-]{36}$/i.test(tutor) ? `/tutors/${tutor}` : '/'
-  const [email, setEmail] = useState('')
+  const [email, setEmail] = useState(() => {
+    try { return localStorage.getItem('skillbook.rememberedEmail') || '' } catch { return '' }
+  })
+  const [remember, setRemember] = useState(() => {
+    try { return !!localStorage.getItem('skillbook.rememberedEmail') } catch { return false }
+  })
+  const [showPassword, setShowPassword] = useState(false)
+  const [showRecovery, setShowRecovery] = useState(false)
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
@@ -41,6 +48,10 @@ function Login() {
     setSubmitting(true)
     try {
       await login({ email: email.trim(), password })
+      try {
+        if (remember) localStorage.setItem('skillbook.rememberedEmail', email.trim())
+        else localStorage.removeItem('skillbook.rememberedEmail')
+      } catch { /* Sign-in still works when browser storage is restricted. */ }
       navigate(destination, { replace: true })
     } catch (err) {
       setFormError(
@@ -52,11 +63,12 @@ function Login() {
   }
 
   return (
-    <AuthLayout>
-      <div className="mb-6">
-        <h1 className="m-0 text-2xl font-bold text-text">Welcome back.</h1>
-        <p className="m-0 mt-1 text-sm text-text-secondary">
-          Sign in to continue
+    <AuthLayout variant="signin">
+      <div className="signin-heading">
+        <p className="signin-kicker">YOUR LEARNING JOURNEY CONTINUES</p>
+        <h1 id="signin-heading">Welcome Back</h1>
+        <p>
+          Sign in to pick up where your curiosity left off.
         </p>
       </div>
 
@@ -66,8 +78,7 @@ function Login() {
         </Alert>
       )}
 
-      <GoogleButton done={() => navigate(destination,{replace:true})}/>
-      <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="signin-form">
         <Input
           label="Email"
           type="email"
@@ -79,31 +90,61 @@ function Login() {
           required
         />
 
-        <Input
+        <div className="signin-password">
+          <Input
           label="Password"
-          type="password"
+          type={showPassword ? 'text' : 'password'}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           autoComplete="current-password"
-          placeholder="••••••••"
+          placeholder="Enter your password"
           error={error.password}
           required
-        />
+          />
+          <button type="button" className="signin-password-toggle"
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+              <circle cx="12" cy="12" r="3" />
+              {showPassword && <path d="m3 3 18 18" />}
+            </svg>
+          </button>
+        </div>
 
-        <Button type="submit" loading={submitting} className="w-full">
+        <div className="signin-options">
+          <label title="Remember your email address on this device">
+            <input type="checkbox" checked={remember} onChange={(event) => {
+              setRemember(event.target.checked)
+              if (!event.target.checked) {
+                try { localStorage.removeItem('skillbook.rememberedEmail') } catch { /* Storage is optional. */ }
+              }
+            }} aria-describedby="remember-hint" />
+            Remember me
+          </label>
+          <span id="remember-hint" className="sr-only">Remember your email address on this device.</span>
+          <button type="button" aria-expanded={showRecovery} aria-controls="signin-recovery"
+            onClick={() => setShowRecovery(!showRecovery)}>Forgot password?</button>
+        </div>
+        {showRecovery && <p id="signin-recovery" className="signin-recovery" role="status">
+          Password reset isn’t available yet. If you linked Google to your account, you can sign in with Google below.
+        </p>}
+
+        <Button type="submit" loading={submitting} className="signin-submit w-full">
           {submitting ? 'Signing in…' : 'Sign In'}
         </Button>
-
-        <p className="m-0 text-center text-sm text-text-secondary">
-          No account?{' '}
+      </form>
+      <div className="signin-divider"><span>or continue with</span></div>
+      <GoogleButton fullWidth done={() => navigate(destination,{replace:true})}/>
+        <p className="signin-signup">
+          New to SkillBook?{' '}
           <Link
             to={destination === '/' ? '/register' : `/register?tutor=${tutor}`}
-            className="font-semibold text-primary underline-offset-2 hover:underline"
+            className="font-semibold underline-offset-4 hover:underline"
           >
-            Register
+            Sign up
           </Link>
         </p>
-      </form>
     </AuthLayout>
   )
 }

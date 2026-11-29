@@ -29,6 +29,7 @@ class DirectController {
     public ApiResponse<DirectMessage> send(Principal p,@PathVariable UUID peer,@RequestBody @Valid ChatController.Draft draft) {
         var me = users.findByEmail(p.getName()).orElseThrow();
         var recipient = users.findById(peer).orElseThrow(() -> new ResourceNotFoundException("Recipient not found"));
+        if (!recipient.isActive()) throw new IllegalStateException("This account is deactivated. Conversation history is still available.");
         boolean studentInquiry = me.getRole()==Role.STUDENT && recipient.getRole()==Role.TUTOR;
         boolean tutorReply = me.getRole()==Role.TUTOR && recipient.getRole()==Role.STUDENT
                 && !messages.thread(me.getId(),peer,PageRequest.of(0,1)).isEmpty();

@@ -55,6 +55,7 @@ public class AuthService {
     }
 
     AuthResponse buildAuthResponse(User user) {
+        if (!user.isActive()) throw new BadCredentialsException("Account is deactivated");
         UserResponse userResponse = new UserResponse(
                 user.getId(), user.getEmail(), user.getName(), user.getRole());
         String role = user.getRole() == null ? Role.STUDENT.name() : user.getRole().name();

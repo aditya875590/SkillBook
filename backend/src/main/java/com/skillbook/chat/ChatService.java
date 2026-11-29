@@ -29,9 +29,9 @@ class ChatService {
         var missing = new ResourceNotFoundException("Booking", "id", id);
         var booking = bookings.findById(id).orElseThrow(() -> missing);
         var student = booking.getStudent();
-        if (student.getEmail().equals(email)) return student.getId();
+        if (student.isActive() && student.getEmail().equals(email)) return student.getId();
         var tutor = booking.getSlot().getTutor();
-        if (tutor.getEmail().equals(email)) return tutor.getId();
+        if (tutor.isActive() && tutor.getEmail().equals(email)) return tutor.getId();
         throw missing;
     }
 
@@ -45,6 +45,9 @@ class ChatService {
     @Transactional
     public Entry send(UUID id, String email, String body) {
         var sender = participant(id, email);
+        var booking = bookings.findById(id).orElseThrow();
+        if (!booking.getStudent().isActive() || !booking.getSlot().getTutor().isActive())
+            throw new IllegalStateException("A participant is deactivated. Conversation history is still available.");
         var message = messages.saveAndFlush(new ChatMessage(id, sender, body.strip()));
         events.publishEvent(new Changed(id));
         return Entry.from(message);

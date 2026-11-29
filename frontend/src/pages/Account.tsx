@@ -1,5 +1,5 @@
 import { useEffect,useState } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { AppShell } from '../components/AppShell'
 import { GoogleButton } from '../components/GoogleButton'
 import { Avatar } from '../components/ui/Avatar'
@@ -8,6 +8,9 @@ import { Input } from '../components/ui/Input'
 import { apiErrorMessage,getStoredUser } from '../services/auth'
 import api from '../services/api'
 import { fetchOwnProfile } from '../services/tutors'
+import type { User } from '../types'
+import { SkillMatches } from '../components/SkillMatches'
+import { StudentDetails } from '../components/StudentDetails'
 
 async function makePhoto(file:File) {
   if (!file.type.startsWith('image/') || file.size>12_000_000) throw new Error('Choose a photo smaller than 12 MB')
@@ -25,10 +28,34 @@ async function makePhoto(file:File) {
 export default function Account() {
   const user=getStoredUser(), role=user?.role
   const [version,update]=useState(0),[video,setVideo]=useState(''),[status,setStatus]=useState(''),[busy,setBusy]=useState(false)
+  const [name,setName]=useState(user?.name || '')
+  const [detailsError,setDetailsError]=useState('')
+  const [detailsSuccess,setDetailsSuccess]=useState('')
+  const [saving,setSaving]=useState(false)
   useEffect(()=>{if(role==='TUTOR') fetchOwnProfile().then(p=>setVideo(p?.introVideo??'')).catch(()=>setStatus('Could not load the tutor profile.'))},[role])
   if(!user)return <Navigate to="/login" replace/>
   return <AppShell photoVersion={version}><div className="mx-auto max-w-xl"><header className="workspace-head"><p className="eyebrow">Personal settings</p><h1>My account</h1></header>
     <div className="my-4 space-y-5 rounded-xl border border-border bg-surface p-6">
+      <form className="space-y-4" onSubmit={async event=>{
+        event.preventDefault();setSaving(true);setDetailsError('');setDetailsSuccess('')
+        try {
+          const {data}=await api.put('/account',{name:name.trim()})
+          const updated:User=data.data
+          localStorage.setItem('currentUser',JSON.stringify(updated))
+          setName(updated.name);setDetailsSuccess('Account details saved.')
+        } catch(err) {setDetailsError(apiErrorMessage(err,'Could not save account details.'))}
+        finally {setSaving(false)}
+      }}>
+        <h2 className="text-lg font-semibold">Account details</h2>
+        <Input label="Full name" value={name} onChange={e=>setName(e.target.value)} required maxLength={100} autoComplete="name"/>
+        <Input label="Email" value={user.email} readOnly hint="Your sign-in email."/>
+        <p className="text-sm text-text-secondary">Account type: {user.role.toLowerCase()}</p>
+        <Button type="submit" loading={saving}>Save details</Button>
+        {detailsError && <p role="alert" className="text-error">{detailsError}</p>}
+        {detailsSuccess && <p role="status">{detailsSuccess}</p>}
+      </form>
+      {role==='TUTOR' && <Link to="/tutor/setup" className="block text-primary underline">Edit teaching profile, subjects, and hourly rate ↗</Link>}
+      {role==='STUDENT' && <><StudentDetails/><SkillMatches/></>}
       <section id="profile-photo" className="scroll-mt-24 space-y-3" aria-labelledby="profile-photo-heading">
       <h2 id="profile-photo-heading" className="text-lg font-semibold">Display picture (DP)</h2>
       <Avatar name={user.name} userId={user.id} version={version} size="lg"/>

@@ -160,7 +160,7 @@ public class AvailabilityService {
     public List<AvailabilitySlotResponse> listTutorAvailability(UUID tutorUserId, String from, String to) {
         User tutor = userRepository.findById(tutorUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", tutorUserId));
-        if (tutor.getRole() != Role.TUTOR) {
+        if (tutor.getRole() != Role.TUTOR || !tutor.isActive()) {
             throw new ResourceNotFoundException("User", "id", tutorUserId);
         }
 

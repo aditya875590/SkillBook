@@ -10,7 +10,7 @@ const steps = [
 
 export default function Home() {
   const user = getStoredUser()
-  if (user) return <Navigate to={user.role === 'TUTOR' ? '/tutor/setup' : '/discover'} replace />
+  if (user) return <Navigate to={user.role === 'ADMIN' ? '/admin/accounts' : user.role === 'TUTOR' ? '/tutor/setup' : '/discover'} replace />
   return <AppShell>
     <section className="lesson-hero">
       <div>

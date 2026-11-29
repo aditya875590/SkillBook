@@ -11,7 +11,6 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -21,11 +20,21 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 
 @Entity
-@Table(name = "bookings", uniqueConstraints = @UniqueConstraint(name = "uk_bookings_slot", columnNames = "slot_id"))
+@Table(name = "bookings")
 @Getter
 @Setter
 @NoArgsConstructor
 public class Booking extends BaseEntity {
+    @Column(unique = true)
+    private java.util.UUID activeSlotId;
+
+    @jakarta.persistence.PrePersist
+    @jakarta.persistence.PreUpdate
+    private void syncActiveSlot() {
+        activeSlotId = status == BookingStatus.CANCELLED ? null : slot.getId();
+    }
+    @Column(nullable = false)
+    private boolean paymentRequired = true;
     @Column(length = 2048)
     private String meetingUrl;
 

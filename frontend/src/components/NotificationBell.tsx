@@ -89,7 +89,12 @@ function NotificationBell() {
   }
 
   return (
-    <div className="relative" ref={panelRef}>
+    <div className="relative" ref={panelRef} onKeyDown={(event) => {
+      if (event.key === 'Escape') {
+        setOpen(false)
+        panelRef.current?.querySelector('button')?.focus()
+      }
+    }}>
       <button
         type="button"
         onClick={openPanel}
@@ -112,7 +117,7 @@ function NotificationBell() {
       </button>
 
       {open && (
-        <div className="absolute right-0 z-50 mt-2 w-80 rounded-lg border border-border bg-surface shadow-lg">
+        <div className="notification-panel absolute right-0 z-50 mt-2 w-80 rounded-lg border border-border bg-surface shadow-lg">
           <div className="flex items-center justify-between border-b border-border px-4 py-3">
             <span className="text-sm font-semibold text-text">
               Notifications

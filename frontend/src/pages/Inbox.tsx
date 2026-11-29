@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { AppShell } from '../components/AppShell'
 import { BookingChat } from '../components/BookingChat'
@@ -11,6 +11,10 @@ export default function Inbox() {
   const user=getStoredUser()
   const [params,setParams]=useSearchParams()
   const peer=params.get('to')
+  useLayoutEffect(()=>{
+    if (window.matchMedia('(max-width: 700px)').matches)
+      window.scrollTo({top:0,left:0,behavior:'instant'})
+  },[peer])
   const [contacts,setContacts]=useState<Contact[]>([])
   const [error,setError]=useState('')
   const [search,setSearch]=useState('')
@@ -30,7 +34,7 @@ export default function Inbox() {
   return <AppShell><header className="workspace-head"><p className="eyebrow">Your notebook</p><h1>Messages</h1>
     <p>Discuss a goal or ask about a time before booking.</p></header>
     {error && <p role="alert">{error}</p>}
-    <div className="inbox-layout">
+    <div className={`inbox-layout ${peer ? 'inbox-has-thread' : ''}`}>
       <nav aria-label="Conversations" className="inbox-sidebar">
         <div className="flex items-center justify-between"><h2 className="font-semibold">Conversations</h2><span className="text-xs text-text-secondary">{contacts.length}</span></div>
         <input type="search" aria-label="Search conversations" placeholder="Search conversations…" value={search} onChange={e=>setSearch(e.target.value)} className="my-4 w-full rounded-lg border border-border bg-surface-input p-3 text-sm" />
@@ -41,7 +45,7 @@ export default function Inbox() {
         {search && contacts.length > 0 && !contacts.some(c=>c.name.toLowerCase().includes(search.toLowerCase())) && <p className="text-sm">No matching conversations.</p>}
         {user.role==='STUDENT' && <Link className="mt-6 block text-sm text-primary underline" to="/discover">Find a teacher to message ↗</Link>}
       </nav>
-      <div className="inbox-thread">{peer ?
+       <div className="inbox-thread">{peer && <button className="inbox-back" onClick={()=>setParams({})}>← All conversations</button>}{peer ?
         <BookingChat key={peer} direct bookingId={peer} userId={user.id} partner={partner}/> :
         <div className="chat-empty"><span aria-hidden="true">✉</span><h2>Your learning, in conversation</h2><p>Select a conversation{user.role==='STUDENT' && <> or <Link className="underline" to="/discover">find a tutor to message</Link></>}.</p></div>}</div>
     </div></AppShell>

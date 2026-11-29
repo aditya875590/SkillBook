@@ -25,7 +25,7 @@ public class TutorMatchController {
             from users s join skill_wanted w on w.student_id=s.id
             join skill_offered o on o.skill_id=w.skill_id join users t on t.id=o.tutor_id
             join tutor_profiles tp on tp.user_id=t.id
-            where s.email=:email group by s.id,t.id,t.name,tp.rating
+            where s.email=:email and t.active=true group by s.id,t.id,t.name,tp.rating
             order by matched desc,tp.rating desc,t.name,t.id limit 5
             """).param("email", principal.getName()).query(Match.class).list());
     }

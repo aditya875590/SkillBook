@@ -120,6 +120,7 @@ interface BookingTutorInfo {
 }
 
 interface Booking {
+  paymentRequired: boolean
   meetingUrl?: string
   id: string
   status: 'CONFIRMED' | 'CANCELLED' | 'COMPLETED'

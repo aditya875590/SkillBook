@@ -25,6 +25,8 @@ import lombok.Setter;
 @Setter
 @NoArgsConstructor
 public class User extends BaseEntity {
+    @Column(nullable = false)
+    private boolean active = true;
     private byte[] photo;
     @Column(length = 2048)
     private String introVideo;

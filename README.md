@@ -6,6 +6,7 @@ A tutoring marketplace built with Spring Boot and React. Students discover tutor
 
 - [How to run, stop, and restart](HOW-TO-RUN.md)
 - [How it works](HOW-IT-WORKS.md)
+- [Payment-free development bookings and admin setup](DEVELOPMENT-BOOKINGS.md)
 - [Demo credentials and walkthrough](DEMO-CREDENTIALS.md)
 - [API endpoints](api-endpoints.txt)
 - [Project operating rules](rules.md)
@@ -29,20 +30,22 @@ These are the ports used by this project's current local run. Framework defaults
 - Account photo uploads and tutor introduction videos via public video URLs.
 - Tutor weekly availability, generated slots, and one-off slots.
 - Booking with slot locking, cancellation policy, and session completion/reminders.
+- Payment-free local development bookings, with payment requirements stored per booking.
+- Admin-only account deactivation, session revocation, and preserved booking/message history.
 - Pre-booking inbox, persistent booking chat, and WebSocket change notifications.
 - Tutor-provided Zoom/Google Meet lesson links, visible to booking participants.
 - Reviews after completed lessons and tutor booking/payment summaries.
 - Stripe Checkout, signed webhook handling, and refund integration.
 - In-app notifications; optional Brevo transactional email or SMTP.
 
-Video lessons open external meeting links. There is no native WebRTC calling or automatic Zoom meeting creation. Public registration supports students and tutors; existing admins can log in, but full admin management screens are not implemented.
+Video lessons open external meeting links. There is no native WebRTC calling or automatic Zoom meeting creation. Public registration supports students and tutors; administrators can manage account deactivation at `/admin/accounts`.
 
 ## Stack and structure
 
 | Layer | Technology |
 | --- | --- |
 | Backend | Java 21, Spring Boot 3.3.5, Maven |
-| Data | PostgreSQL, Spring Data JPA/Hibernate, Flyway V1–V8 |
+| Data | PostgreSQL, Spring Data JPA/Hibernate, Flyway V1–V10 |
 | Security | Spring Security, BCrypt, JWT |
 | Frontend | React 18, TypeScript, React Router 7, Vite 7, Tailwind |
 | Testing | JUnit, Mockito, MockMvc, H2, Playwright, JaCoCo |
@@ -88,10 +91,9 @@ Tests use disposable H2 and mocked payment integrations. The browser suite uses 
 
 ## Remaining work
 
-- Cancellation frees a slot, but the unique booking-per-slot constraint currently prevents rebooking it. A migration and regression coverage are needed.
 - Live Google and Brevo verification requires configured credentials.
 - Live Stripe charges/webhooks, payment reconciliation, and refund retries still require release work.
 - Docker deployment files exist; container builds have not been verified locally.
-- Full admin tools and rescheduling are not implemented.
+- Admin reactivation, broader moderation tools, and rescheduling are not implemented.
 
 Earlier phase plans and test reports describe historical milestones; they are not proof that all phases are complete.

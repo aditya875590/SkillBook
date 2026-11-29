@@ -21,8 +21,10 @@ class ChatAccessTest {
 
     ChatAccessTest() {
         var student = mock(User.class);
+        when(student.isActive()).thenReturn(true);
         when(student.getEmail()).thenReturn("student@example.org");
         var tutor = mock(User.class);
+        when(tutor.isActive()).thenReturn(true);
         when(tutor.getEmail()).thenReturn("tutor@example.org");
         when(tutor.getId()).thenReturn(UUID.randomUUID());
         var slot = new AvailabilitySlot();

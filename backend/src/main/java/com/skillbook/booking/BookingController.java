@@ -20,6 +20,13 @@ import java.util.UUID;
 public class BookingController {
 
     private final BookingService bookingService;
+    @org.springframework.beans.factory.annotation.Value("${app.booking.payments-enabled:true}")
+    private boolean paymentsEnabled;
+
+    @GetMapping("/settings")
+    public ApiResponse<java.util.Map<String, Boolean>> settings() {
+        return ApiResponse.ok(java.util.Map.of("paymentsEnabled", paymentsEnabled));
+    }
 
     @PostMapping
     @PreAuthorize("hasRole('STUDENT')")

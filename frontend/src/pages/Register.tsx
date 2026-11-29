@@ -77,9 +77,10 @@ function Register() {
     password.length >= 8 ? 100 : Math.min((password.length / 8) * 100, 100)
 
   return (
-    <AuthLayout>
-      <div className="mb-6">
-        <h1 className="m-0 text-2xl font-bold text-text">Create Account</h1>
+    <AuthLayout variant="register">
+      <div className="signin-heading">
+        <p className="signin-kicker">YOUR NEXT CHAPTER STARTS HERE</p>
+        <h1 id="register-heading">Create Account</h1>
         <p className="m-0 mt-1 text-sm text-text-secondary">
           Join SkillBook as a student or tutor
         </p>
@@ -91,7 +92,7 @@ function Register() {
         </Alert>
       )}
 
-      <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-4">
+      <form onSubmit={handleSubmit} noValidate className="signin-form">
         <Input
           label="Full Name"
           type="text"
@@ -172,7 +173,7 @@ function Register() {
             ))}
           </div>
         </fieldset>
-        <GoogleButton role={role} done={() => navigate(destination,{replace:true})}/>
+        <GoogleButton fullWidth role={role} done={() => navigate(destination,{replace:true})}/>
 
         <Button type="submit" loading={submitting} className="w-full">
           {submitting ? 'Creating account…' : 'Register'}

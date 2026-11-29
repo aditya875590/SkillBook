@@ -29,6 +29,7 @@ public class RazorpayService {
     @Transactional
     public Order checkout(String email, UUID bookingId) {
         Booking booking = owned(email, bookingId);
+        if (!booking.isPaymentRequired()) throw new IllegalStateException("No payment is required for this booking");
         if (booking.getStatus() != BookingStatus.CONFIRMED || booking.getAmount().signum() <= 0
                 || !booking.getSlot().getStartAt().isAfter(OffsetDateTime.now()))
             throw new IllegalStateException("This booking cannot be paid");
