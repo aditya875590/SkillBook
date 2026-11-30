@@ -22,7 +22,11 @@ public class MediaController {
     @GetMapping("/people/{id}/photo")
     public ResponseEntity<byte[]> photo(@PathVariable UUID id) {
         var user = users.findById(id).orElseThrow(() -> new ResourceNotFoundException("Person not found"));
-        if (user.getPhoto() == null) return ResponseEntity.noContent().build();
+        if (user.getPhoto() == null) {
+            if (user.getGooglePicture() != null)
+                return ResponseEntity.status(302).location(URI.create(user.getGooglePicture())).build();
+            return ResponseEntity.noContent().build();
+        }
         return ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG).body(user.getPhoto());
     }
 

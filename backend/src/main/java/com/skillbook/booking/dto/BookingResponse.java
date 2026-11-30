@@ -4,6 +4,7 @@ import com.skillbook.booking.Booking;
 import com.skillbook.payment.dto.PaymentInfo;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 public record BookingResponse(
@@ -22,7 +23,8 @@ public record BookingResponse(
         BookingTutorInfo tutor,
         PaymentInfo payment,
         String meetingUrl,
-        boolean paymentRequired
+        boolean paymentRequired,
+        OffsetDateTime reservationExpiresAt
 ) {
     public static BookingResponse from(Booking booking) {
         return from(booking, null);
@@ -45,7 +47,8 @@ public record BookingResponse(
                 BookingTutorInfo.from(booking.getSlot().getTutor()),
                 payment,
                 booking.getStatus() == com.skillbook.booking.BookingStatus.CONFIRMED ? booking.getMeetingUrl() : null,
-                booking.isPaymentRequired()
+                booking.isPaymentRequired(),
+                booking.getReservationExpiresAt()
         );
     }
 }

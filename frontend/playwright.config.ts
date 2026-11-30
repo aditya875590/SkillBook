@@ -6,6 +6,7 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:5199',
     channel: process.env.SKILLBOOK_BROWSER || 'chromium',
+    launchOptions: { args: ['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream'] },
   },
   webServer: {
     command: 'npm run dev -- --port 5199 --strictPort',

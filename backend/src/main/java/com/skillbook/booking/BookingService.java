@@ -68,10 +68,14 @@ public class BookingService {
 
         Booking booking = new Booking(student, slot, request.message(), amount);
         booking.setPaymentRequired(paymentsEnabled && amount.signum() > 0);
+        if (booking.isPaymentRequired()) {
+            booking.setStatus(BookingStatus.PENDING_PAYMENT);
+            booking.setReservationExpiresAt(now.plusMinutes(30).isBefore(slot.getStartAt()) ? now.plusMinutes(30) : slot.getStartAt());
+        }
         booking.setCurrency("INR");
         booking = bookingRepository.save(booking);
         slot.setStatus(AvailabilitySlotStatus.BOOKED);
-        notificationService.notifyBookingCreated(booking);
+        if (!booking.isPaymentRequired()) notificationService.notifyBookingCreated(booking);
         return withPayment(booking);
     }
 
@@ -102,7 +106,7 @@ public class BookingService {
                 .orElseThrow(() -> new ResourceNotFoundException("Booking", "id", bookingId));
         Booking booking = bookingRepository.findByIdAndStudentId(bookingId, student.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Booking", "id", bookingId));
-        if (booking.getStatus() != BookingStatus.CONFIRMED) {
+        if (booking.getStatus() != BookingStatus.CONFIRMED && booking.getStatus() != BookingStatus.PENDING_PAYMENT) {
             throw new IllegalStateException("Booking is not cancellable");
         }
 
@@ -121,6 +125,7 @@ public class BookingService {
             refund = booking.getAmount().subtract(fee);
         }
 
+        if (booking.getStatus() == BookingStatus.PENDING_PAYMENT) { fee = BigDecimal.ZERO; refund = booking.getAmount(); }
         if (!booking.isPaymentRequired()) { fee = BigDecimal.ZERO; refund = BigDecimal.ZERO; }
         booking.setCancellationFee(fee);
         booking.setRefundAmount(refund);
@@ -140,6 +145,16 @@ public class BookingService {
             booking.setStatus(BookingStatus.COMPLETED);
             booking.setCompletedAt(now);
             notificationService.notifySessionCompleted(booking);
+        }
+    }
+
+    @Transactional
+    public void expireReservations() {
+        for (var candidate : bookingRepository.findByStatusAndReservationExpiresAtBefore(BookingStatus.PENDING_PAYMENT, OffsetDateTime.now(ZoneOffset.UTC))) {
+            var booking = bookingRepository.findByIdForUpdate(candidate.getId()).orElseThrow();
+            entityManager.refresh(booking);
+            if (booking.getStatus() != BookingStatus.PENDING_PAYMENT) continue;
+            paymentService.releaseReservation(booking);
         }
     }
 

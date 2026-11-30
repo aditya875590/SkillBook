@@ -3,7 +3,7 @@ import api from '../services/api'
 import { apiErrorMessage, googleLogin } from '../services/auth'
 
 type GoogleId = {
-  initialize: (options: { client_id: string; callback: (response: { credential: string }) => void }) => void
+  initialize: (options: { client_id: string; nonce: string; callback: (response: { credential: string }) => void }) => void
   renderButton: (element: HTMLElement, options: Record<string, string>) => void
 }
 declare global { interface Window { google?: { accounts: { id: GoogleId } } } }
@@ -25,6 +25,7 @@ export function GoogleButton({role='STUDENT',link=false,done,fullWidth=false}: {
   const latest = useRef({ role, done }); latest.current = {role, done}
   const [error,setError] = useState('')
   const [ready,setReady] = useState(false)
+  const [busy,setBusy] = useState(false)
   useEffect(() => {
     let active = true
     async function setup() {
@@ -35,16 +36,19 @@ export function GoogleButton({role='STUDENT',link=false,done,fullWidth=false}: {
         return
       }
       await loadGoogle()
+      const challenge = await api.get('/auth/google/challenge')
       const id = window.google?.accounts.id
       if (!active || !root.current || !id) return
-      id.initialize({client_id:data.data,callback:async ({credential}) => {
+      id.initialize({client_id:data.data,nonce:challenge.data.data,callback:async ({credential}) => {
+        setBusy(true); setError('')
         try {
           if (link) await api.post('/account/google',{credential})
           else await googleLogin(credential,latest.current.role)
           if (active) latest.current.done()
         } catch (e) { if (active) setError(apiErrorMessage(e,'Google sign-in failed')) }
+        finally { if (active) setBusy(false) }
       }})
-      id.renderButton(root.current,{theme:'outline',size:'large',text:link?'continue_with':'signin_with',
+      id.renderButton(root.current,{theme:'outline',size:'large',text:'continue_with',
         ...(fullWidth ? {width:String(Math.min(400, root.current.clientWidth)),shape:'rectangular'} : {})})
       setReady(true)
     }
@@ -57,5 +61,6 @@ export function GoogleButton({role='STUDENT',link=false,done,fullWidth=false}: {
       <span aria-hidden="true">G</span> {error ? 'Google sign-in unavailable' : 'Loading Google sign-in…'}
     </button>}
     {error && <p role="alert">{error}</p>}
+    {busy && <p role="status">Verifying your Google account…</p>}
   </div>
 }

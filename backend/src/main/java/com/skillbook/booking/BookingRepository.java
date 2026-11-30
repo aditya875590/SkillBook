@@ -8,6 +8,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface BookingRepository extends JpaRepository<Booking, UUID> {
+    boolean existsByStudent_IdAndSlot_Tutor_Id(UUID student, UUID tutor);
+    List<Booking> findByStatusAndReservationExpiresAtBefore(BookingStatus status, OffsetDateTime now);
 
     List<Booking> findAllByStudentIdOrderByCreatedAtDesc(UUID studentId);
     List<Booking> findAllBySlot_Tutor_IdOrderByCreatedAtDesc(UUID tutorId);

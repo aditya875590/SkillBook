@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { payWithRazorpay } from '../services/payments'
+import api from '../services/api'
 import { AppShell } from '../components/AppShell'
 import { BookingChat } from '../components/BookingChat'
 import { LessonTools } from '../components/LessonTools'
@@ -17,6 +18,7 @@ import {
 import type { Booking, PaymentStatus } from '../types'
 
 const STATUS_CLASSES: Record<Booking['status'], string> = {
+  PENDING_PAYMENT: 'bg-primary/10 text-primary',
   CONFIRMED: 'bg-success-bg text-success',
   CANCELLED: 'bg-surface-input text-text-secondary',
   COMPLETED: 'bg-primary/10 text-primary',
@@ -26,6 +28,8 @@ const PAYMENT_LABELS: Record<PaymentStatus, string> = {
   PENDING: 'Payment pending',
   PAID: 'Paid',
   FAILED: 'Payment failed',
+  REFUND_PENDING: 'Refund processing',
+  REFUND_FAILED: 'Refund failed — contact support',
   REFUNDED: 'Refunded',
   PARTIALLY_REFUNDED: 'Partially refunded',
 }
@@ -34,19 +38,22 @@ const PAYMENT_CLASSES: Record<PaymentStatus, string> = {
   PENDING: 'text-text-secondary',
   PAID: 'text-success',
   FAILED: 'text-danger',
+  REFUND_PENDING: 'text-text-secondary',
+  REFUND_FAILED: 'text-danger',
   REFUNDED: 'text-text-secondary',
   PARTIALLY_REFUNDED: 'text-text-secondary',
 }
 
 function canCancel(booking: Booking): boolean {
   return (
-    booking.status === 'CONFIRMED' &&
+    ['CONFIRMED','PENDING_PAYMENT'].includes(booking.status) &&
     new Date(booking.slot.startAt).getTime() > Date.now()
   )
 }
 
 function canPay(booking: Booking): boolean {
-  if (!booking.paymentRequired || booking.status !== 'CONFIRMED' || booking.amount <= 0 || Date.parse(booking.slot.startAt) <= Date.now()) return false
+  if (!booking.paymentRequired || !['CONFIRMED','PENDING_PAYMENT'].includes(booking.status) || booking.amount <= 0 || Date.parse(booking.slot.startAt) <= Date.now()) return false
+  if (booking.reservationExpiresAt && Date.parse(booking.reservationExpiresAt) <= Date.now()) return false
   if (!booking.payment) return true
   return booking.payment.status === 'PENDING' || booking.payment.status === 'FAILED'
 }
@@ -70,7 +77,9 @@ function MyBookingsPage() {
   const [error, setError] = useState('')
   const [params] = useSearchParams()
   const [success, setSuccess] = useState('')
-  const [provider, setProvider] = useState<'RAZORPAY' | 'STRIPE'>('RAZORPAY')
+  const [provider, setProvider] = useState<'RAZORPAY' | 'STRIPE'>('STRIPE')
+  const [paymentEnvironment,setPaymentEnvironment] = useState<{mode:string;mockEnabled:boolean}>()
+  useEffect(()=>{api.get('/payment/settings').then(({data})=>setPaymentEnvironment(data.data)).catch(()=>{})},[])
   const [filter, setFilter] = useState<'ALL' | Booking['status']>('ALL')
 
   const load = useCallback(() => {
@@ -153,19 +162,20 @@ function MyBookingsPage() {
     <AppShell>
       <div className="mx-auto max-w-3xl">
         <header className="workspace-head"><p className="eyebrow">{role === 'TUTOR' ? 'Tutor studio' : 'Student notebook'}</p><h1>My bookings</h1></header>
-        {params.get('booked') && bookings.some(b => b.id === params.get('booked')) && <Alert type="success">Booking saved! Your session is confirmed and your teacher has been notified. {bookings.find(b => b.id === params.get('booked'))?.paymentRequired ? 'Payment details are below.' : 'No payment is required.'}</Alert>}
+        {paymentEnvironment?.mode==='sandbox' && <Alert type="info"><strong>Sandbox Mode — No Real Money Will Be Charged</strong><p>Stripe test card: 4242 4242 4242 4242, any future expiry, any 3-digit CVC. Decline: 4000 0000 0000 0002. Use only test details. <a href="https://docs.stripe.com/testing" target="_blank" rel="noreferrer" className="underline">Official test instructions</a></p></Alert>}
+        {params.get('booked') && bookings.some(b => b.id === params.get('booked')) && <Alert type="success">Booking saved! {bookings.find(b => b.id === params.get('booked'))?.status==='PENDING_PAYMENT' ? 'Your time is reserved temporarily. Complete checkout below to confirm your lesson.' : 'Check the current lesson status below.'}</Alert>}
         {params.get('payment') === 'success' && <Alert type="success">Checkout completed. Payment status updates after the payment provider confirms it.</Alert>}
         {params.get('payment') === 'cancelled' && <Alert type="info">Checkout cancelled. Your booking is saved and you can retry payment.</Alert>}
         {success && <Alert type="success" onDismiss={() => setSuccess('')}>{success}</Alert>}
         <div className="my-4 flex flex-wrap items-end justify-between gap-3">
           <label className="text-sm font-medium">Show lessons
             <select className="ml-2 rounded-lg border border-border bg-surface p-2" value={filter} onChange={e => setFilter(e.target.value as typeof filter)}>
-              <option value="ALL">All lessons</option><option value="CONFIRMED">Scheduled</option><option value="COMPLETED">Completed</option><option value="CANCELLED">Cancelled</option>
+              <option value="ALL">All lessons</option><option value="PENDING_PAYMENT">Awaiting payment</option><option value="CONFIRMED">Scheduled</option><option value="COMPLETED">Completed</option><option value="CANCELLED">Cancelled</option>
             </select>
           </label>
           {role === 'STUDENT' && bookings.some(canPay) && <label className="text-sm font-medium">Payment method
             <select className="ml-2 rounded-lg border border-border bg-surface p-2" disabled={payingId !== null} value={provider} onChange={e => setProvider(e.target.value as typeof provider)}>
-              <option value="RAZORPAY">Razorpay</option><option value="STRIPE">Stripe</option>
+              <option value="STRIPE">Stripe</option><option value="RAZORPAY">Razorpay</option>
             </select>
           </label>}
         </div>
@@ -222,7 +232,7 @@ function MyBookingsPage() {
                         className={`text-xs font-medium ${PAYMENT_CLASSES[booking.payment.status]}`}
                       >
                         {PAYMENT_LABELS[booking.payment.status]}
-                        {booking.payment.refundAmount !== null &&
+                        {['REFUNDED','PARTIALLY_REFUNDED'].includes(booking.payment.status) && booking.payment.refundAmount !== null &&
                           booking.payment.refundAmount > 0 &&
                           ` – refunded ${formatMoney(
                             booking.payment.refundAmount,
@@ -231,6 +241,8 @@ function MyBookingsPage() {
                       </p>
                     )}
                     {!booking.payment && booking.paymentRequired && <p className="text-xs text-text-secondary">Payment pending</p>}
+                    {booking.status==='PENDING_PAYMENT' && booking.reservationExpiresAt && <p className="text-xs">Reserved until {new Date(booking.reservationExpiresAt).toLocaleTimeString()}. Unpaid reservations expire automatically.</p>}
+                    {booking.payment?.provider==='MOCK' && <strong className="text-sm">LOCAL MOCK — No money moved</strong>}
                     {booking.message && (
                       <p className="mt-2 text-sm italic text-text-secondary">
                         "{booking.message}"
@@ -255,7 +267,7 @@ function MyBookingsPage() {
                       onClick={() => setOpenChat(openChat === booking.id ? null : booking.id)}>
                       {openChat === booking.id ? 'Close chat' : 'Chat'}
                     </Button>
-                    {role === 'STUDENT' && canPay(booking) && (
+                    {role === 'STUDENT' && canPay(booking) && booking.payment?.provider!=='MOCK' && (
                       <Button
                         variant="primary"
                         loading={payingId === booking.id}
@@ -265,6 +277,16 @@ function MyBookingsPage() {
                         Pay with {(booking.payment?.provider || provider) === 'RAZORPAY' ? 'Razorpay' : 'Stripe'}
                       </Button>
                     )}
+                    {role==='STUDENT' && canPay(booking) && paymentEnvironment?.mockEnabled && (!booking.payment || booking.payment.provider==='MOCK') && <details>
+                      <summary>Local mock payment simulator</summary>
+                      <p className="text-xs">Development only — no payment provider is contacted.</p>
+                      {['success','failed','pending','expired'].map(outcome=><button key={outcome} disabled={payingId!==null} className="m-1 rounded border p-2 text-sm" onClick={async()=>{
+                        setPayingId(booking.id)
+                        try {const {data}=await api.post(`/bookings/${booking.id}/mock-payment`,{outcome});setSuccess(data.data);load()}
+                        catch {setError('Simulation failed. Check the reservation and local mock configuration.')}
+                        finally {setPayingId(null)}
+                      }}>Simulate {outcome}</button>)}
+                    </details>}
                     {role === 'STUDENT' && canCancel(booking) && (
                       <Button
                         variant="secondary"

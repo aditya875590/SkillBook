@@ -47,7 +47,7 @@ public class TutorProfileController {
         public ResponseEntity<ApiResponse<TutorProfileResponse>> getTutorProfile(
                         @PathVariable UUID userId) {
                 TutorProfileResponse response = tutorProfileService.getByUserId(userId);
-                return ResponseEntity.ok(ApiResponse.ok(response));
+                return ResponseEntity.ok(ApiResponse.ok(response.publicView()));
         }
 
         @PutMapping("/profile/skills")

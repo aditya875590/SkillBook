@@ -16,6 +16,7 @@ class ChatService {
     private final BookingRepository bookings;
     private final ChatRepository messages;
     private final ApplicationEventPublisher events;
+    private final UserBlockRepository blocks;
 
     record Changed(UUID room) {}
     record Entry(UUID id, UUID senderId, String body, LocalDateTime createdAt) {
@@ -48,6 +49,9 @@ class ChatService {
         var booking = bookings.findById(id).orElseThrow();
         if (!booking.getStudent().isActive() || !booking.getSlot().getTutor().isActive())
             throw new IllegalStateException("A participant is deactivated. Conversation history is still available.");
+        var peer=sender.equals(booking.getStudent().getId()) ? booking.getSlot().getTutor().getId() : booking.getStudent().getId();
+        if(blocks.existsByOwnerIdAndBlockedId(sender,peer) || blocks.existsByOwnerIdAndBlockedId(peer,sender))
+            throw new IllegalStateException("Communication is blocked");
         var message = messages.saveAndFlush(new ChatMessage(id, sender, body.strip()));
         events.publishEvent(new Changed(id));
         return Entry.from(message);

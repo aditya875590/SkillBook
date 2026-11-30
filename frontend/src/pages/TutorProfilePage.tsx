@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AppShell } from '../components/AppShell'
 import { Alert } from '../components/ui/Alert'
 import { Spinner } from '../components/ui/Spinner'
@@ -12,12 +12,15 @@ import { createBooking } from '../services/bookings'
 import { getStoredUser } from '../services/auth'
 import type { AvailabilitySlot, TutorProfile } from '../types'
 import api from '../services/api'
+import { authUrl } from '../services/navigation'
 
 function TutorProfilePage() {
   const params = useParams<{ userId: string }>()
   const navigate = useNavigate()
   const user = getStoredUser()
   const userId = params.userId
+  const [query,setQuery] = useSearchParams()
+  const [saved,setSaved] = useState(false)
   const [profile, setProfile] = useState<TutorProfile | null>(null)
   const [slots, setSlots] = useState<AvailabilitySlot[]>([])
   const [loading, setLoading] = useState(true)
@@ -30,9 +33,10 @@ function TutorProfilePage() {
   const [selectedSlot, setSelectedSlot] = useState<AvailabilitySlot | null>(null)
   const [message, setMessage] = useState('')
   const [paymentsEnabled, setPaymentsEnabled] = useState<boolean | null>(null)
+  const [sandbox,setSandbox] = useState(false)
   useEffect(() => {
     if (user?.role === 'STUDENT') api.get('/bookings/settings')
-      .then(({data}) => setPaymentsEnabled(data.data.paymentsEnabled))
+      .then(({data}) => {setPaymentsEnabled(data.data.paymentsEnabled);setSandbox(data.data.sandbox)})
       .catch(() => setPaymentsEnabled(null))
   }, [user?.role])
 
@@ -53,6 +57,17 @@ function TutorProfilePage() {
   }, [userId])
 
   const isStudentViewer = user?.role === 'STUDENT'
+  useEffect(()=>{
+    if(!isStudentViewer || !userId)return
+    if(query.get('action')==='favourite') {
+      api.put(`/favourites/${userId}`).then(()=>{setSaved(true);const next=new URLSearchParams(query);next.delete('action');setQuery(next,{replace:true})})
+        .catch(()=>setError('Could not save this tutor. Please try again.'))
+    } else api.get('/favourites').then(({data})=>setSaved(data.data.some((f:{tutorId:string})=>f.tutorId===userId))).catch(()=>{})
+  },[isStudentViewer,userId,query,setQuery])
+  useEffect(() => {
+    const id = query.get('slot')
+    if (isStudentViewer && id) setSelectedSlot(slots.find(s => s.id === id && s.status === 'AVAILABLE') ?? null)
+  }, [query, slots, isStudentViewer])
 
   useEffect(() => {
     if (!userId) return
@@ -118,6 +133,11 @@ function TutorProfilePage() {
                 ₹{profile.hourlyRate}<span className="text-sm font-normal text-text-secondary"> /hr</span>
               </p>
                 <Link className="action mt-5" to={messageUrl}>Message tutor ↗</Link>
+                {(!user || isStudentViewer) && <button className="mt-3 text-sm underline" onClick={async()=>{
+                  if(!user){navigate(authUrl(`/tutors/${userId}?action=favourite`));return}
+                  try{if(saved)await api.delete(`/favourites/${userId}`);else await api.put(`/favourites/${userId}`);setSaved(!saved)}
+                  catch{setBookingError('Could not update favourites.')}
+                }}>{saved?'Remove from favourites':'Save to favourites'}</button>}
               </div>
             </div>
           </div>
@@ -169,12 +189,13 @@ function TutorProfilePage() {
                               {new Date(slot.endAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}
                             </p>
                           </div>
-                          <Button disabled={bookingSlotId !== null} onClick={() => user ? setSelectedSlot(slot) : navigate(`/login?tutor=${userId}`)}>{user ? 'Select time' : 'Sign in to book'}</Button>
+                          <Button disabled={bookingSlotId !== null} onClick={() => user ? setSelectedSlot(slot) : navigate(authUrl(`/tutors/${userId}?slot=${slot.id}`))}>{user ? 'Select time' : 'Sign in to book'}</Button>
                         </li>
                       ))}
                     </ul>
                   )}
                   {selectedSlot && <section className="mt-5 rounded-xl border border-primary bg-primary/5 p-5" aria-label="Review booking">
+                    {sandbox && paymentsEnabled && <p className="mb-3 text-sm font-semibold">Sandbox Mode — No Real Money Will Be Charged</p>}
                     <p className="eyebrow">Your next lesson</p>
                     <h3 className="mt-2 font-semibold">Book a session with {profile.name}</h3>
                     <p className="mt-2 text-sm">{new Date(selectedSlot.startAt).toLocaleString()} · {Math.round((Date.parse(selectedSlot.endAt) - Date.parse(selectedSlot.startAt)) / 60000)} minutes</p>

@@ -123,7 +123,8 @@ interface Booking {
   paymentRequired: boolean
   meetingUrl?: string
   id: string
-  status: 'CONFIRMED' | 'CANCELLED' | 'COMPLETED'
+  status: 'PENDING_PAYMENT' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED'
+  reservationExpiresAt?: string
   message: string | null
   amount: number
   currency: string
@@ -142,11 +143,13 @@ type PaymentStatus =
   | 'PENDING'
   | 'PAID'
   | 'FAILED'
+  | 'REFUND_PENDING'
+  | 'REFUND_FAILED'
   | 'REFUNDED'
   | 'PARTIALLY_REFUNDED'
 
 interface PaymentInfo {
-  provider: 'STRIPE' | 'RAZORPAY'
+  provider: 'STRIPE' | 'RAZORPAY' | 'MOCK'
   id: string
   status: PaymentStatus
   amount: number

@@ -415,8 +415,11 @@ class PaymentIntegrationTest {
     }
 
     @Test
-    void unknownSessionInWebhookIsIgnored() throws Exception {
-        sendWebhook("checkout.session.completed", "cs_unknown", "pi_unknown");
+    void unknownSessionRequestsWebhookRetry() throws Exception {
+        when(stripeGateway.constructEvent(anyString(),anyString())).thenReturn(
+                new StripeGateway.WebhookEvent("checkout.session.completed","cs_unknown","pi_unknown",Map.of()));
+        mockMvc.perform(post("/payment/webhook").header("Stripe-Signature","signed")
+                .contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isConflict());
         assertThat(paymentRepository.count()).isZero();
     }
 
@@ -538,7 +541,7 @@ class PaymentIntegrationTest {
     // ---------- state edges ----------
 
     @Test
-    void retryAfterFailedExpiryCreatesNewSession() throws Exception {
+    void expiredCheckoutReleasesSlotAndRequiresNewReservation() throws Exception {
         String aliceToken = tutorToken();
         setHourlyRate(aliceToken, 40.00);
         String bobToken = studentToken();
@@ -556,11 +559,12 @@ class PaymentIntegrationTest {
                 .thenReturn(new StripeGateway.CheckoutSessionResult(CHECKOUT_URL, "cs_test_retry"));
         mockMvc.perform(post("/bookings/" + bookingId + "/checkout")
                         .header("Authorization", "Bearer " + bobToken))
-                .andExpect(status().isOk());
+                .andExpect(status().isConflict());
 
         Payment payment = paymentRepository.findByBookingId(bookingId).orElseThrow();
-        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.PENDING);
-        assertThat(payment.getStripeCheckoutSessionId()).isEqualTo("cs_test_retry");
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.FAILED);
+        assertThat(availabilitySlotRepository.findById(slotId).orElseThrow().getStatus()).isEqualTo(com.skillbook.availability.AvailabilitySlotStatus.AVAILABLE);
+        assertThat(createBooking(bobToken,slotId)).isNotEqualTo(bookingId);
     }
 
     @Test

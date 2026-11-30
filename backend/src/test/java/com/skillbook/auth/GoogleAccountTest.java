@@ -20,10 +20,13 @@ class GoogleAccountTest {
         when(decoder.decode("signed")).thenReturn(Jwt.withTokenValue("signed").header("alg","RS256")
                 .issuer("https://accounts.google.com").subject("123").audience(List.of(audience))
                 .expiresAt(Instant.now().plusSeconds(3600)).claim("email","someone@example.org")
-                .claim("email_verified",verified).build());
+                .claim("email_verified",verified).claim("nonce","test-nonce").build());
     }
     @Test void wrongAudienceIsRejected(){signed("other-client",true);assertThrows(BadCredentialsException.class,()->google.signIn(credential,null,null));verifyNoInteractions(users);}
     @Test void unverifiedEmailIsRejected(){signed("web-id",false);assertThrows(BadCredentialsException.class,()->google.signIn(credential,null,null));verifyNoInteractions(users);}
     @Test void passwordAccountRequiresExplicitLink(){signed("web-id",true);when(users.existsByEmail("someone@example.org")).thenReturn(true);
-        assertThrows(IllegalStateException.class,()->google.signIn(credential,null,null));verify(users,never()).save(any());}
+        var request=new org.springframework.mock.web.MockHttpServletRequest();
+        request.setCookies(new jakarta.servlet.http.Cookie("skillbook_google_nonce","test-nonce"));
+        assertThrows(IllegalStateException.class,()->google.signIn(credential,request,null));verify(users,never()).save(any());}
+    @Test void missingNonceRejected(){signed("web-id",true);assertThrows(BadCredentialsException.class,()->google.signIn(credential,null,null));verifyNoInteractions(users);}
 }

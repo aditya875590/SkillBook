@@ -7,6 +7,9 @@ import java.util.*;
 interface DirectRepository extends JpaRepository<DirectMessage,UUID> {
     @Query("select m from DirectMessage m where (m.senderId=:me and m.recipientId=:peer) or (m.senderId=:peer and m.recipientId=:me) order by m.createdAt desc,m.id desc")
     List<DirectMessage> thread(UUID me, UUID peer, Pageable page);
+    @Query("select m from DirectMessage m where ((m.senderId=:me and m.recipientId=:peer) or (m.senderId=:peer and m.recipientId=:me)) and (m.createdAt < :time or (m.createdAt=:time and m.id < :id)) order by m.createdAt desc,m.id desc")
+    List<DirectMessage> older(UUID me, UUID peer, java.time.LocalDateTime time, UUID id, Pageable page);
+    long countByRecipientIdAndSenderIdAndReadAtIsNull(UUID me, UUID peer);
 
     interface Contact { UUID getId(); String getName(); }
     @Query("""

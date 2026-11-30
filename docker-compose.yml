@@ -36,5 +36,32 @@ services:
     depends_on: [backend]
     ports: ["127.0.0.1:5080:80"]
 
+  coturn:
+    profiles: [turn]
+    image: coturn/coturn:4.6.3
+    restart: unless-stopped
+    ports:
+      - "3478:3478"
+      - "3478:3478/udp"
+      - "49160-49200:49160-49200/udp"
+    environment:
+      TURN_SHARED_SECRET: ${TURN_SHARED_SECRET}
+      TURN_REALM: ${TURN_REALM:-localhost}
+      TURN_EXTERNAL_IP: ${TURN_EXTERNAL_IP:-127.0.0.1}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        test -n "$$TURN_SHARED_SECRET"
+        exec turnserver --no-cli --no-tls --no-dtls --fingerprint \
+          --lt-cred-mech --use-auth-secret --static-auth-secret="$$TURN_SHARED_SECRET" \
+          --realm="$$TURN_REALM" --external-ip="$$TURN_EXTERNAL_IP" \
+          --listening-port=3478 --min-port=49160 --max-port=49200 \
+          --user-quota=4 --total-quota=100 --no-multicast-peers --no-loopback-peers \
+          --denied-peer-ip=10.0.0.0-10.255.255.255 \
+          --denied-peer-ip=172.16.0.0-172.31.255.255 \
+          --denied-peer-ip=192.168.0.0-192.168.255.255 \
+          --denied-peer-ip=169.254.0.0-169.254.255.255 \
+          --log-file=stdout
+
 volumes:
   pgdata:

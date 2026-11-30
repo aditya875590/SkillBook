@@ -32,6 +32,8 @@ public class User extends BaseEntity {
     private String introVideo;
     @Column(unique = true)
     private String googleSubject;
+    @Column(length = 2048)
+    private String googlePicture;
 
     @NotBlank
     @Email

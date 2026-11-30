@@ -1,0 +1,84 @@
+# Verification — 2026-11-30
+
+## Environment
+
+* Java 21: `/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home`
+* Spring Boot integration tests: disposable H2 databases, PostgreSQL compatibility mode.
+* Browser integration tests: Chromium, two independent authenticated browser
+  contexts, synthetic camera/microphone devices, random-port test API and Vite.
+* Docker daemon unavailable. No configured application database was migrated.
+
+## Checks
+
+| Check | Result |
+| --- | --- |
+| `npm run build` in `frontend` | Passed: TypeScript and Vite production bundle |
+| `git diff --check` | Passed |
+| `docker compose --env-file .env.example --profile turn config --quiet` | Passed; syntax/configuration check only |
+| Full Java 21 `mvn verify` with browser suite | Passed: 166 Java tests discovered, 165 passed, 1 skipped, 0 failures/errors |
+| Playwright browser suite invoked by Java test | Passed: 8 browser scenarios, including separate-session audio and video |
+| JaCoCo report generation | Passed: `backend/target/site/jacoco/index.html` |
+| PostgreSQL migration/concurrency Testcontainers test | Skipped: Docker daemon unavailable |
+
+The initial default-JDK test invocation produced JaCoCo instrumentation errors;
+all subsequent checks explicitly use the project's Java 21.
+
+The Java count includes the browser-suite launcher as one test; the eight
+Playwright scenarios are reported separately rather than counted as eight
+additional Java tests.
+
+Final verification command, run from `backend`:
+
+```sh
+JAVA_HOME=/Library/Java/JavaVirtualMachines/temurin-21.jdk/Contents/Home \
+SKILLBOOK_BROWSER_TEST=1 mvn verify \
+  -Dlogging.level.org.hibernate.SQL=OFF \
+  -Dlogging.level.com.skillbook=INFO \
+  -Dspring.jpa.show-sql=false
+```
+
+Machine-readable Java reports are under `backend/target/surefire-reports/`.
+The enabled browser runner prints the eight Playwright results in its test log.
+The final run passed guest slot continuation after fixing a test-navigation
+race; no retries or relaxed assertions were used to hide failures.
+
+## Automated coverage
+
+* Anonymous public browsing, private endpoint rejection, and public profile email redaction.
+* Safe relative authentication redirects; inbox and selected-slot continuation
+  through login/registration links.
+* Verified Google identity claim/nonce validation, repeat-account reuse, role
+  restrictions, and explicit-link requirement for existing password accounts.
+  Google token decoding is mocked in integration tests.
+* Pending-payment bookings, server-calculated amounts, duplicate requests/events,
+  signed Stripe payload parsing, unpaid completions, delayed success after failure,
+  expiration, released-slot reuse, late-payment refunds and refund completion.
+* Sandbox/live key mismatch rejection and production mock prevention.
+* Explicit local mock failure/pending/success/expiry/refund transitions.
+* Message persistence, cursor pagination, foreign message access rejection,
+  read/delivery receipts, participant blocks and private favourites.
+* Call participant authorization, signaling restrictions, busy/rejected/missed
+  calls, unanswered timeout, rate limits and terminal-state behavior.
+* Desktop/mobile inbox viewport bounds, guest-to-conversation navigation and refresh.
+* Two-browser audio/video connection, incoming acceptance/rejection, media denial,
+  microphone/camera controls, device replacement and synthetic screen sharing.
+* Caller cancellation while recipient permission is pending; late tracks are stopped.
+* Existing booking, notifications, auth, profiles, discovery and lesson features.
+
+## External checks still required
+
+These have **not** been verified by the automated test environment:
+
+1. Real Google Identity Services consent/login with your OAuth client.
+2. Actual Stripe Test Mode or Razorpay test transactions and delivered provider
+   webhooks. Test-backend gateways are mocked; local signature parsing is tested.
+3. PostgreSQL Flyway migrations and real database concurrency. The supplied
+   Testcontainers test must run with Docker available.
+4. Coturn startup, public firewall/NAT configuration, and forced TURN relay calls
+   between different networks.
+5. Physical cameras/microphones, browser screen pickers, real mobile keyboards,
+   Safari/Firefox behavior, and long calls with credential refresh.
+6. Production HTTPS/WSS proxy configuration, distributed deployment, and load.
+
+Do not interpret synthetic-media/H2 results as production readiness. Setup,
+exact commands, and deployment boundaries are in [ADVANCED-FEATURES.md](ADVANCED-FEATURES.md).

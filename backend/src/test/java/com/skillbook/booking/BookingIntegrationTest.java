@@ -191,6 +191,8 @@ class BookingIntegrationTest {
         mockMvc.perform(get("/inbox/"+tutorId).header("Authorization","Bearer "+other))
                 .andExpect(jsonPath("$.data.length()").value(0));
         var booking = createBooking(student,createSlot(tutor,nowPlusHoursIso(24),nowPlusHoursIso(25)));
+        // Fixture represents a settled lesson; pending reservations cannot share meeting links.
+        bookingRepository.findById(booking).orElseThrow().setStatus(BookingStatus.CONFIRMED);
         var link = "https://zoom.us/j/123456789";
         mockMvc.perform(put("/bookings/"+booking+"/meeting").header("Authorization","Bearer "+tutor)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"url\":\""+link+"\"}")).andExpect(status().isOk());
@@ -220,7 +222,7 @@ class BookingIntegrationTest {
     }
 
     @Test
-    void createBookingConfirmsAndMarksSlotBooked() throws Exception {
+    void createBookingReservesUntilPaymentAndMarksSlotBooked() throws Exception {
         String aliceToken = tutorToken();
         setHourlyRate(aliceToken);
         String bobToken = studentToken();
@@ -239,7 +241,8 @@ class BookingIntegrationTest {
                                 }
                                 """.formatted(slotId)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.data.status").value("PENDING_PAYMENT"))
+                .andExpect(jsonPath("$.data.reservationExpiresAt").isNotEmpty())
                 .andExpect(jsonPath("$.data.message").value("Looking forward to it!"))
                 .andExpect(jsonPath("$.data.amount").value(40.00))
                 .andExpect(jsonPath("$.data.currency").value("INR"))
@@ -397,7 +400,7 @@ class BookingIntegrationTest {
     }
 
     @Test
-    void cancelBookingWithin24hPartialRefund() throws Exception {
+    void cancelUnpaidBookingWithin24hHasNoFee() throws Exception {
         String aliceToken = tutorToken();
         setHourlyRate(aliceToken);
         String bobToken = studentToken();
@@ -410,8 +413,8 @@ class BookingIntegrationTest {
                         .header("Authorization", "Bearer " + bobToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("CANCELLED"))
-                .andExpect(jsonPath("$.data.cancellationFee").value(20.00))
-                .andExpect(jsonPath("$.data.refundAmount").value(20.00));
+                .andExpect(jsonPath("$.data.cancellationFee").value(0.00))
+                .andExpect(jsonPath("$.data.refundAmount").value(40.00));
     }
 
     @Test

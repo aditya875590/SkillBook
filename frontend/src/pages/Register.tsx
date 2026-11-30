@@ -6,6 +6,7 @@ import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 import { Alert } from '../components/ui/Alert'
 import { register, apiErrorMessage } from '../services/auth'
+import { authUrl, safeDestination } from '../services/navigation'
 
 type Role = 'STUDENT' | 'TUTOR'
 
@@ -17,7 +18,7 @@ function Register() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [params] = useSearchParams()
   const tutor = params.get('tutor')
-  const destination = tutor && /^[a-f0-9-]{36}$/i.test(tutor) ? `/tutors/${tutor}` : '/'
+  const destination = safeDestination(params.get('returnTo') ?? (tutor && /^[a-f0-9-]{36}$/i.test(tutor) ? `/tutors/${tutor}` : '/'))
   const [role, setRole] = useState<Role>(params.get('role') === 'tutor' ? 'TUTOR' : 'STUDENT')
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
@@ -182,7 +183,7 @@ function Register() {
         <p className="m-0 text-center text-sm text-text-secondary">
           Already have an account?{' '}
           <Link
-            to={destination==='/'?'/login':`/login?tutor=${tutor}`}
+            to={authUrl(destination)}
             className="font-semibold text-primary underline-offset-2 hover:underline"
           >
             Sign in

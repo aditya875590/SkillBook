@@ -20,11 +20,13 @@ class ChatSocketConfig implements WebSocketConfigurer, HandshakeInterceptor {
     private final ChatSocket socket;
     private final JwtService jwt;
     private final ChatService chat;
+    @org.springframework.beans.factory.annotation.Value("${APP_ORIGINS:http://localhost:5173,http://localhost:5191,http://localhost:5199,http://localhost:5080,http://127.0.0.1:5173}")
+    private String origins;
 
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
         registry.addHandler(socket, "/live/bookings/*").addInterceptors(this)
-                .setAllowedOriginPatterns("http://localhost:[*]", "http://127.0.0.1:[*]");
+                .setAllowedOrigins(origins.split(","));
     }
 
     @Override

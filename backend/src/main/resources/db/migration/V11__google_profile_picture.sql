@@ -1,0 +1,1 @@
+ALTER TABLE users ADD COLUMN google_picture VARCHAR(2048);

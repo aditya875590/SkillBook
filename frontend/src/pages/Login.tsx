@@ -7,12 +7,13 @@ import { Button } from '../components/ui/Button'
 import { Input } from '../components/ui/Input'
 import { Alert } from '../components/ui/Alert'
 import { login, apiErrorMessage } from '../services/auth'
+import { authUrl, safeDestination } from '../services/navigation'
 
 function Login() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const tutor = params.get('tutor')
-  const destination = tutor && /^[a-f0-9-]{36}$/i.test(tutor) ? `/tutors/${tutor}` : '/'
+  const destination = safeDestination(params.get('returnTo') ?? (tutor && /^[a-f0-9-]{36}$/i.test(tutor) ? `/tutors/${tutor}` : '/'))
   const [email, setEmail] = useState(() => {
     try { return localStorage.getItem('skillbook.rememberedEmail') || '' } catch { return '' }
   })
@@ -23,6 +24,7 @@ function Login() {
   const [showRecovery, setShowRecovery] = useState(false)
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [googleRole,setGoogleRole] = useState<'STUDENT'|'TUTOR'>('STUDENT')
   const [formError, setFormError] = useState('')
   const [error, setError] = useState<{ email?: string; password?: string }>({})
 
@@ -135,11 +137,16 @@ function Login() {
         </Button>
       </form>
       <div className="signin-divider"><span>or continue with</span></div>
-      <GoogleButton fullWidth done={() => navigate(destination,{replace:true})}/>
+      <label className="text-sm">New Google account? Join as
+        <select className="ml-2 rounded border p-2" value={googleRole} onChange={e=>setGoogleRole(e.target.value as 'STUDENT'|'TUTOR')}>
+          <option value="STUDENT">Student</option><option value="TUTOR">Tutor</option>
+        </select>
+      </label>
+      <GoogleButton role={googleRole} fullWidth done={() => navigate(destination,{replace:true})}/>
         <p className="signin-signup">
           New to SkillBook?{' '}
           <Link
-            to={destination === '/' ? '/register' : `/register?tutor=${tutor}`}
+            to={authUrl(destination, 'register')}
             className="font-semibold underline-offset-4 hover:underline"
           >
             Sign up

@@ -82,6 +82,8 @@ class NotificationIntegrationTest {
 
     @Autowired
     private BookingService bookingService;
+    @Autowired private NotificationService notificationService;
+    @Autowired private org.springframework.transaction.support.TransactionTemplate transactions;
 
     @MockBean
     private StripeGateway stripeGateway;
@@ -184,8 +186,16 @@ class NotificationIntegrationTest {
                                 }
                                 """.formatted(slotId)))
                 .andExpect(status().isCreated()).andReturn();
-        return UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString())
+        var id = UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString())
                 .path("data").path("id").asText());
+        // Notification fixtures model existing confirmed bookings; the payment suite verifies
+        // that new paid reservations only emit confirmation after provider settlement.
+        transactions.executeWithoutResult(tx -> {
+            var booking=bookingRepository.findById(id).orElseThrow();
+            booking.setStatus(com.skillbook.booking.BookingStatus.CONFIRMED);
+            notificationService.notifyBookingCreated(booking);
+        });
+        return id;
     }
 
     /** tutor alice (rate 40) + student bob, a booking `hoursFromNow` out. */

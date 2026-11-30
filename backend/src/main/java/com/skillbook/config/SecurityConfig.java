@@ -31,6 +31,8 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final ObjectMapper objectMapper;
+    @org.springframework.beans.factory.annotation.Value("${APP_ORIGINS:http://localhost:5173,http://localhost:5191,http://localhost:5199,http://localhost:5080,http://127.0.0.1:5173}")
+    private String origins;
 
     @Bean
     SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
@@ -40,12 +42,12 @@ public class SecurityConfig {
             .sessionManagement(session ->
                 session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/auth/register", "/auth/login", "/auth/google", "/auth/logout").permitAll()
+                .requestMatchers("/auth/register", "/auth/login", "/auth/google", "/auth/google/challenge", "/auth/logout").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/people/*/photo", "/tutors/*/reviews").permitAll()
                 .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                 .requestMatchers("/error").permitAll()
                 // The WebSocket handshake interceptor authenticates browser upgrades.
-                .requestMatchers(org.springframework.http.HttpMethod.GET, "/live/bookings/*").permitAll()
+                .requestMatchers(org.springframework.http.HttpMethod.GET, "/live/bookings/*", "/live/events").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.POST, "/payment/webhook", "/payment/razorpay/webhook").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/skills").permitAll()
                 .requestMatchers(org.springframework.http.HttpMethod.GET, "/tutors/profile").authenticated()
@@ -69,7 +71,7 @@ public class SecurityConfig {
     @Bean
     CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOriginPatterns(List.of("http://localhost:*", "http://127.0.0.1:*"));
+        config.setAllowedOrigins(List.of(origins.split(",")));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setExposedHeaders(List.of("Authorization"));

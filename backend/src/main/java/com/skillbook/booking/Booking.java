@@ -35,6 +35,7 @@ public class Booking extends BaseEntity {
     }
     @Column(nullable = false)
     private boolean paymentRequired = true;
+    private OffsetDateTime reservationExpiresAt;
     @Column(length = 2048)
     private String meetingUrl;
 

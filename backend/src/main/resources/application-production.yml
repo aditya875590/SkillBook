@@ -1,0 +1,16 @@
+spring:
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    show-sql: false
+server:
+  forward-headers-strategy: framework
+app:
+  booking:
+    payments-enabled: true
+logging:
+  level:
+    com.skillbook: INFO
+    org.hibernate.SQL: WARN

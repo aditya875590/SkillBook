@@ -39,7 +39,7 @@ export async function payWithRazorpay(bookingId: string): Promise<boolean> {
     let verifying = false
     const checkout = new window.Razorpay!({
       key: order.keyId, order_id: order.orderId, amount: order.amount, currency: order.currency,
-      name: 'SkillBook', description: 'Your tutoring session',
+      name: 'SkillBook', description: order.keyId.startsWith('rzp_test_') ? 'Sandbox Mode — No Real Money Will Be Charged' : 'Your tutoring session',
       theme: { color: '#315e52' },
       handler: response => {
         verifying = true

@@ -42,7 +42,7 @@ function AppShell({ children, photoVersion = 0 }: { children: ReactNode; photoVe
   const isActive = (to: string) => location.pathname === to
 
   return (
-    <div className="site min-h-screen bg-surface-secondary">
+    <div className={`site min-h-screen bg-surface-secondary ${location.pathname === '/inbox' ? 'messaging-site' : ''}`}>
       <a href="#main-content" className="skip-link">Skip to content</a>
       <header className="site-header sticky top-0 z-30 border-b border-border bg-surface/80 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">

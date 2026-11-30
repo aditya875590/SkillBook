@@ -30,7 +30,8 @@ public class RazorpayService {
     public Order checkout(String email, UUID bookingId) {
         Booking booking = owned(email, bookingId);
         if (!booking.isPaymentRequired()) throw new IllegalStateException("No payment is required for this booking");
-        if (booking.getStatus() != BookingStatus.CONFIRMED || booking.getAmount().signum() <= 0
+        if ((booking.getStatus() != BookingStatus.CONFIRMED && booking.getStatus() != BookingStatus.PENDING_PAYMENT) || booking.getAmount().signum() <= 0
+                || (booking.getReservationExpiresAt() != null && !booking.getReservationExpiresAt().isAfter(OffsetDateTime.now()))
                 || !booking.getSlot().getStartAt().isAfter(OffsetDateTime.now()))
             throw new IllegalStateException("This booking cannot be paid");
         Payment payment = payments.findByBookingId(bookingId).orElse(null);
@@ -73,7 +74,7 @@ public class RazorpayService {
         if (!"payment.captured".equals(event.path("event").asText())) return;
         JsonNode entity = event.path("payload").path("payment").path("entity");
         Payment found = payments.findByRazorpayOrderId(entity.path("order_id").asText()).orElse(null);
-        if (found == null) return;
+        if (found == null) throw new IllegalStateException("Payment order not committed yet; retry webhook");
         bookings.findByIdForUpdate(found.getBooking().getId()).orElseThrow();
         // Refresh after taking the booking lock: checkout verification may have settled it.
         entityManager.refresh(found);
@@ -103,6 +104,18 @@ public class RazorpayService {
         payment.setPaidAt(OffsetDateTime.now(ZoneOffset.UTC));
         if (payment.getBooking().getStatus() == BookingStatus.CANCELLED)
             paymentService.refundForCancelIfPaid(payment.getBooking());
-        else notifications.notifyPaymentReceived(payment.getBooking(), payment.getAmount());
+        else {
+            var booking = payment.getBooking();
+            if (booking.getStatus() == BookingStatus.PENDING_PAYMENT) {
+                if (booking.getReservationExpiresAt() != null && !booking.getReservationExpiresAt().isAfter(OffsetDateTime.now())) {
+                    paymentService.releaseReservation(booking);
+                    paymentService.refundForCancelIfPaid(booking);
+                    return;
+                }
+                booking.setStatus(BookingStatus.CONFIRMED);
+                notifications.notifyBookingCreated(booking);
+            }
+            notifications.notifyPaymentReceived(booking, payment.getAmount());
+        }
     }
 }

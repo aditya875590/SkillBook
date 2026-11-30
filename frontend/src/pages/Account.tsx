@@ -32,6 +32,8 @@ export default function Account() {
   const [detailsError,setDetailsError]=useState('')
   const [detailsSuccess,setDetailsSuccess]=useState('')
   const [saving,setSaving]=useState(false)
+  const [favourites,setFavourites]=useState<{tutorId:string;name:string}[]>([])
+  useEffect(()=>{if(role==='STUDENT')api.get('/favourites').then(({data})=>setFavourites(data.data)).catch(()=>setStatus('Could not load favourites.'))},[role])
   useEffect(()=>{if(role==='TUTOR') fetchOwnProfile().then(p=>setVideo(p?.introVideo??'')).catch(()=>setStatus('Could not load the tutor profile.'))},[role])
   if(!user)return <Navigate to="/login" replace/>
   return <AppShell photoVersion={version}><div className="mx-auto max-w-xl"><header className="workspace-head"><p className="eyebrow">Personal settings</p><h1>My account</h1></header>
@@ -56,6 +58,9 @@ export default function Account() {
       </form>
       {role==='TUTOR' && <Link to="/tutor/setup" className="block text-primary underline">Edit teaching profile, subjects, and hourly rate ↗</Link>}
       {role==='STUDENT' && <><StudentDetails/><SkillMatches/></>}
+      {role==='STUDENT' && <section><h2 className="font-semibold">Favourite tutors</h2>
+        {favourites.length ? favourites.map(f=><Link className="block py-2 text-primary underline" key={f.tutorId} to={`/tutors/${f.tutorId}`}>{f.name}</Link>) : <p className="text-sm">Save tutors from their profiles to find them here.</p>}
+      </section>}
       <section id="profile-photo" className="scroll-mt-24 space-y-3" aria-labelledby="profile-photo-heading">
       <h2 id="profile-photo-heading" className="text-lg font-semibold">Display picture (DP)</h2>
       <Avatar name={user.name} userId={user.id} version={version} size="lg"/>

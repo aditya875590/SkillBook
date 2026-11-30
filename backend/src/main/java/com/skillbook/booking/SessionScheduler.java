@@ -20,6 +20,7 @@ public class SessionScheduler {
 
     @Scheduled(fixedDelayString = "PT1M")
     public void completeFinishedSessions() {
+        bookingService.expireReservations();
         bookingService.completeExpiredBookings();
     }
 

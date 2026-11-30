@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { authUrl } from './navigation'
 
 const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080/api',
@@ -22,7 +23,7 @@ api.interceptors.response.use(response=>response,error=>{
       && localStorage.getItem('currentUser')){
     localStorage.removeItem('accessToken')
     localStorage.removeItem('currentUser')
-    window.location.assign('/login')
+    window.location.assign(authUrl(window.location.pathname + window.location.search + window.location.hash))
   }
   return Promise.reject(error)
 })

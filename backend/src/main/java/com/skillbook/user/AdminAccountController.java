@@ -55,7 +55,7 @@ public class AdminAccountController {
             var booking = bookings.findByIdForUpdate(row.getId()).orElseThrow();
             entityManager.refresh(booking);
             return booking;
-        }).filter(booking -> booking.getStatus() == BookingStatus.CONFIRMED).toList();
+        }).filter(booking -> booking.getStatus() == BookingStatus.CONFIRMED || booking.getStatus() == BookingStatus.PENDING_PAYMENT).toList();
         // Validate all settlements before changes or notifications.
         for (var booking : confirmed) {
             if (payments.findByBookingId(booking.getId()).isPresent())

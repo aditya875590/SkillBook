@@ -108,17 +108,18 @@ public class NotificationService {
     @Transactional
     public void notifyPaymentReceived(Booking booking, BigDecimal amount) {
         User student = booking.getStudent();
-        String message = "Payment of $" + amount.toPlainString()
+        String message = "Payment of " + booking.getCurrency() + " " + amount.toPlainString()
                 + " received for your session on " + formatStart(booking) + ".";
 
         create(student, NotificationType.PAYMENT_RECEIPT, booking, message);
+        create(booking.getSlot().getTutor(), NotificationType.PAYMENT_RECEIPT, booking, message);
         email(student, SUBJECT_RECEIPT, message);
     }
 
     @Transactional
     public void notifyPaymentRefunded(Booking booking, BigDecimal amount) {
         User student = booking.getStudent();
-        String message = "A refund of $" + amount.toPlainString()
+        String message = "A refund of " + booking.getCurrency() + " " + amount.toPlainString()
                 + " was issued for your session on " + formatStart(booking) + ".";
 
         create(student, NotificationType.PAYMENT_REFUNDED, booking, message);

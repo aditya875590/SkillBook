@@ -32,10 +32,14 @@ public interface StripeGateway {
     record CheckoutSessionResult(String url, String sessionId) {
     }
 
-    record RefundResult(String id) {
+    record RefundResult(String id, String status) {
+        public RefundResult(String id) { this(id,"succeeded"); }
     }
 
     record WebhookEvent(String type, String checkoutSessionId, String paymentIntentId,
-                        Map<String, String> metadata) {
+                        Map<String, String> metadata, String eventId) {
+        public WebhookEvent(String type, String session, String intent, Map<String,String> metadata) {
+            this(type,session,intent,metadata,null);
+        }
     }
 }

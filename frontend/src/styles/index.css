@@ -289,3 +289,40 @@ button:focus-visible {
   .site-header .brand {font-size:0;gap:0;}
   .site-header .brand svg {width:28px;height:28px;}
 }
+
+/* The inbox owns the viewport; only histories and the contact list scroll. */
+.messaging-site {height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden;}
+.messaging-site .site-header {flex-shrink:0;}
+.messaging-site .site-main {flex:1;min-height:0;padding:16px;display:flex;flex-direction:column;}
+.messaging-site footer {display:none;}
+.messaging-site .inbox-layout {flex:1;min-height:0;margin:0;}
+.messaging-site .inbox-sidebar {min-height:0;max-height:none;overflow:auto;}
+.inbox-thread {display:flex;flex-direction:column;min-height:0;}
+.inbox-thread .chat-panel {flex:1;min-height:0;display:flex;flex-direction:column;}
+.inbox-thread .chat-timeline {flex:1;height:auto;min-height:0;overflow-y:auto;overflow-anchor:none;}
+.chat-heading,.chat-composer,.inbox-back {flex-shrink:0;}
+.chat-heading button {font-size:.8rem;}
+.chat-heading details {position:relative;}
+.chat-options {position:absolute;right:0;z-index:10;display:grid;gap:10px;padding:16px;background:var(--color-surface);border:1px solid var(--color-border);}
+.unread-badge {margin-left:auto;border-radius:999px;background:var(--color-primary);color:var(--color-text-on-primary);padding:2px 8px;font-size:.75rem;}
+.call-history {font-size:.75rem;padding:4px 16px;max-height:100px;overflow:auto;flex-shrink:0;}
+.call-overlay {position:fixed;inset:4vh 4vw;z-index:100;background:var(--color-surface);border:1px solid var(--color-border);border-radius:20px;padding:24px;box-shadow:0 0 0 100vmax #0009;display:flex;flex-direction:column;gap:16px;overflow:auto;}
+.call-overlay h2 {font-size:1.5rem;font-weight:700;}
+.call-media {position:relative;min-height:120px;flex:1;background:#13131a;border-radius:12px;overflow:hidden;}
+.call-media video:first-child {width:100%;height:100%;max-height:55vh;object-fit:contain;}
+.call-media video:last-child {position:absolute;right:12px;bottom:12px;width:25%;max-height:25%;border-radius:8px;object-fit:cover;}
+.call-audio {flex:0;min-height:0;height:1px;}
+.call-controls,.call-devices {display:flex;flex-wrap:wrap;gap:12px;}
+.call-controls button,.call-toast button {padding:10px 16px;border:1px solid var(--color-border);border-radius:8px;font-weight:600;}
+.call-controls button:disabled {opacity:.5;}
+.call-devices label {font-size:.8rem;display:grid;gap:4px;}
+.call-devices select {max-width:230px;padding:6px;background:var(--color-surface-input);}
+.call-toast {position:fixed;bottom:20px;right:20px;z-index:100;max-width:90vw;padding:20px;background:var(--color-surface);border:1px solid var(--color-border);border-radius:12px;}
+@media(max-width:700px) {
+  .messaging-site .site-main {padding:0;}
+  .messaging-site .inbox-layout {border-radius:0;border:0;}
+  .inbox-thread .chat-heading {padding:10px;gap:8px;}
+  .inbox-thread .chat-composer {padding:8px 12px;padding-bottom:max(8px,env(safe-area-inset-bottom));}
+  .inbox-thread .chat-composer textarea {max-height:80px;}
+  .call-overlay {inset:0;border-radius:0;padding:16px;}
+}

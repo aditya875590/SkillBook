@@ -22,6 +22,10 @@ public record TutorProfileResponse(
         LocalDateTime createdAt,
         String introVideo
 ) {
+        public TutorProfileResponse publicView() {
+                return new TutorProfileResponse(id, userId, name, null, bio, experienceYears,
+                        hourlyRate, rating, skills, createdAt, introVideo);
+        }
         public static TutorProfileResponse from(User user, TutorProfile profile) {
                 return new TutorProfileResponse(
                         profile.getId(),

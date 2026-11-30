@@ -64,10 +64,16 @@ test('contact before booking, exchange a lesson message and share a video link',
   await expect(studentPage).toHaveURL(/\/bookings\?booked=/)
   await expect(studentPage.getByText('Booking saved!',{exact:false})).toBeVisible()
   await expect(studentPage.getByText('Payment pending',{exact:true})).toBeVisible()
+  await studentPage.getByLabel('Payment method').selectOption('RAZORPAY')
   await expect(studentPage.getByRole('button',{name:'Pay with Razorpay'})).toBeVisible()
   await studentPage.getByLabel('Payment method').selectOption('STRIPE')
   await expect(studentPage.getByRole('button',{name:'Pay with Stripe'})).toBeVisible()
   await studentPage.getByLabel('Payment method').selectOption('RAZORPAY')
+  const bookingId=new URL(studentPage.url()).searchParams.get('booked')
+  expect((await request.post(`${base}/bookings/${bookingId}/checkout`,{headers:{Authorization:`Bearer ${student.token}`}})).ok()).toBeTruthy()
+  // This suite runs against a mocked StripeGateway in the disposable test server.
+  expect((await request.post(`${base}/payment/webhook`,{headers:{'Stripe-Signature':'test-only'},data:{session:`cs_${bookingId}`}})).ok()).toBeTruthy()
+  await studentPage.reload()
   await tutorPage.goto('/bookings')
   for(const page of [tutorPage,studentPage]){
     await page.getByRole('button',{name:'Chat',exact:true}).click()

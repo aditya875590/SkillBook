@@ -4,6 +4,10 @@ A tutoring marketplace built with Spring Boot and React. Students discover tutor
 
 ## Documentation
 
+- [Advanced features, Google/payment/TURN setup, and start/test commands](ADVANCED-FEATURES.md)
+- [Advanced HTTP and WebSocket API](REALTIME-API.md)
+- [Current verification results and external checks](VERIFICATION.md)
+- [Advanced implementation file manifest](MODIFIED-FILES.md)
 - [How to run, stop, and restart](HOW-TO-RUN.md)
 - [How it works](HOW-IT-WORKS.md)
 - [Payment-free development bookings and admin setup](DEVELOPMENT-BOOKINGS.md)
@@ -36,22 +40,30 @@ These are the ports used by this project's current local run. Framework defaults
 - Tutor-provided Zoom/Google Meet lesson links, visible to booking participants.
 - Reviews after completed lessons and tutor booking/payment summaries.
 - Stripe Checkout, signed webhook handling, and refund integration.
+- Guest intent preservation through authentication; private student favourites.
+- Payment-pending reservations, expiry, sandbox safeguards and an opt-in local mock.
+- Direct-message presence, typing indicators, read/delivery receipts and history pagination.
+- In-app WebRTC audio/video, screen sharing, device controls and call history.
+- Participant blocking/reporting and short-lived TURN credentials.
 - In-app notifications; optional Brevo transactional email or SMTP.
 
-Video lessons open external meeting links. There is no native WebRTC calling or automatic Zoom meeting creation. Public registration supports students and tutors; administrators can manage account deactivation at `/admin/accounts`.
+Native audio/video controls are available in messages and confirmed bookings.
+Existing external meeting links remain supported. Public registration supports
+students and tutors; administrators can manage account deactivation at `/admin/accounts`.
+See the verification report for tested scenarios and remaining integration checks.
 
 ## Stack and structure
 
 | Layer | Technology |
 | --- | --- |
 | Backend | Java 21, Spring Boot 3.3.5, Maven |
-| Data | PostgreSQL, Spring Data JPA/Hibernate, Flyway V1–V10 |
+| Data | PostgreSQL, Spring Data JPA/Hibernate, Flyway V1–V15 |
 | Security | Spring Security, BCrypt, JWT |
 | Frontend | React 18, TypeScript, React Router 7, Vite 7, Tailwind |
-| Testing | JUnit, Mockito, MockMvc, H2, Playwright, JaCoCo |
+| Testing | JUnit, Mockito, MockMvc, H2, PostgreSQL Testcontainers, Playwright, JaCoCo |
 | Deployment | Optional Docker Compose app profile; nginx web/API proxy |
 
-Backend domains live under `backend/src/main/java/com/skillbook/`: `auth`, `user`, `tutor`, `skill`, `availability`, `booking`, `payment`, `chat`, `review`, and `notification`. Frontend pages, components, and API services live in `frontend/src/`.
+Backend domains live under `backend/src/main/java/com/skillbook/`: `auth`, `user`, `tutor`, `skill`, `availability`, `booking`, `payment`, `chat`, `call`, `realtime`, `review`, and `notification`. Frontend pages, components, and API services live in `frontend/src/`.
 
 ## Start an already-configured checkout
 
@@ -72,7 +84,11 @@ For first-time environment setup, dependencies, database options, shutdown, and 
 
 ## Verification
 
-Verified on **2026-11-22**: frontend production build and **141 tests passed**, including the enabled Chrome connected-lesson browser suite.
+The pre-extension baseline on **2026-11-22** had 141 passing tests.
+On **2026-11-30**, the advanced implementation passed 165 Java tests and all
+8 Playwright scenarios; one PostgreSQL/Testcontainers test was skipped because
+Docker was unavailable. The frontend production build also passed.
+See [VERIFICATION.md](VERIFICATION.md) for test scope and external checks.
 
 ```bash
 cd frontend
