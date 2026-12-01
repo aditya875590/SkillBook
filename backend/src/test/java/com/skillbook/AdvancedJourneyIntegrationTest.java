@@ -24,7 +24,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:advanced;DB_CLOSE_DELAY=-1;MODE=PostgreSQL","GOOGLE_CLIENT_ID=test-google-client"})
 @AutoConfigureMockMvc @ActiveProfiles("test")
+@org.springframework.context.annotation.Import(com.skillbook.ApprovedFixtures.class)
 class AdvancedJourneyIntegrationTest {
+    @Autowired com.skillbook.ApprovedFixtures approved;
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired BookingRepository bookings;
@@ -34,6 +36,9 @@ class AdvancedJourneyIntegrationTest {
     @Autowired UserRepository users;
     @Autowired com.skillbook.call.CallService callService;
     @Autowired com.skillbook.call.CallRepository calls;
+    @Autowired com.skillbook.chat.ConversationRequestRepository requests;
+    @Autowired com.skillbook.chat.ConversationRepository conversations;
+    @Autowired com.skillbook.chat.RequestService requestService;
     @MockBean Presence presence;
     @MockBean StripeGateway stripe;
     @MockBean JwtDecoder google;
@@ -51,6 +56,66 @@ class AdvancedJourneyIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(payload)))
                 .andExpect(status().is(status)).andReturn().getResponse().getContentAsString());
     }
+    JsonNode request(Account student,Account tutor) throws Exception {
+        return postAs("/requests",student,Map.of("tutorId",tutor.id(),"subject","English","reason","Build confidence","introduction","Hello!"),200);
+    }
+    @Test void approvalIsRequiredAndAcceptanceIsIdempotentAndTeacherOnly() throws Exception {
+        var student=account("STUDENT");var tutor=account("TUTOR");var stranger=account("TUTOR");
+        postAs("/inbox/"+tutor.id(),student,Map.of("body","unapproved"),403);
+        mvc.perform(get("/inbox/"+tutor.id()).header("Authorization","Bearer "+student.token())).andExpect(status().isForbidden());
+        postAs("/calls",tutor,Map.of("peer",student.id(),"video",true),403);
+        var r=request(student,tutor);String path="/requests/"+r.path("id").asText()+"/actions";
+        postAs("/requests",student,Map.of("tutorId",tutor.id(),"subject","English","reason","Duplicate"),409);
+        postAs(path,stranger,Map.of("action","accept"),404);
+        postAs(path,student,Map.of("action","accept"),403);
+        for(int i=0;i<2;i++)postAs(path,tutor,Map.of("action","accept"),200);
+        assertThat(conversations.findByStudentIdOrTutorId(UUID.fromString(student.id()),UUID.fromString(student.id()))).hasSize(1);
+        for(var actor:List.of(student,tutor))mvc.perform(get("/inbox").header("Authorization","Bearer "+actor.token())).andExpect(jsonPath("$.data.length()").value(1));
+        mvc.perform(get("/inbox/"+tutor.id()).header("Authorization","Bearer "+student.token())).andExpect(jsonPath("$.data.length()").value(0));
+        postAs("/inbox/"+tutor.id(),student,Map.of("body","Approved hello"),200);
+        postAs("/calls",student,Map.of("peer",tutor.id(),"video",true),403);
+    }
+    @Test void declinedCancelledExpiredRequestsDoNotUnlockAndAllowAnotherRequest() throws Exception {
+        for(String action:List.of("decline","cancel","expire")) {
+            var student=account("STUDENT");var tutor=account("TUTOR");var r=request(student,tutor);
+            if(action.equals("expire")){
+                var entity=requests.findById(UUID.fromString(r.path("id").asText())).orElseThrow();
+                entity.setExpiresAt(Instant.now().minusSeconds(1));requests.save(entity);requestService.expire();
+            }else postAs("/requests/"+r.path("id").asText()+"/actions",action.equals("cancel")?student:tutor,Map.of("action",action),200);
+            postAs("/inbox/"+tutor.id(),student,Map.of("body","Not permitted"),403);
+            request(student,tutor);
+        }
+    }
+    @Test void consultationReschedulesRealAvailabilityAndRequiresApprovalBeforePayment() throws Exception {
+        var student=account("STUDENT");var tutor=account("TUTOR");
+        mvc.perform(put("/tutors/profile").header("Authorization","Bearer "+tutor.token()).contentType(MediaType.APPLICATION_JSON).content("{\"hourlyRate\":60}")).andExpect(status().isOk());
+        var start=OffsetDateTime.now().plusDays(3);
+        var slot=postAs("/tutors/availability/slots",tutor,Map.of("startAt",start.toString(),"endAt",start.plusMinutes(30).toString()),200);
+        var next=postAs("/tutors/availability/slots",tutor,Map.of("startAt",start.plusDays(1).toString(),"endAt",start.plusDays(1).plusMinutes(30).toString()),200);
+        var b=postAs("/bookings",student,Map.of("slotId",slot.path("id").asText(),"subject","English","purpose","Introduction","consultation",true,"video",true),201);
+        assertThat(b.path("status").asText()).isEqualTo("PENDING_APPROVAL");
+        postAs("/bookings/"+b.path("id").asText()+"/checkout",student,Map.of(),409);
+        var r=requests.findByBookingId(UUID.fromString(b.path("id").asText())).orElseThrow();
+        String path="/requests/"+r.getId()+"/actions";
+        postAs(path,tutor,Map.of("action","reschedule","slotId",next.path("id").asText()),200);
+        var accepted=postAs(path,tutor,Map.of("action","accept"),200);
+        assertThat(accepted.path("bookingStatus").asText()).isEqualTo("PENDING_PAYMENT");
+        assertThat(accepted.path("amount").decimalValue()).isEqualByComparingTo("30");
+        postAs("/inbox/"+tutor.id(),student,Map.of("body","Thanks!"),200);
+    }
+    @Test void attachmentsAreApprovedParticipantOnlyAndRejectUnsupportedContent() throws Exception {
+        var student=account("STUDENT");var tutor=account("TUTOR");var stranger=account("STUDENT");
+        var out=new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(2,2,java.awt.image.BufferedImage.TYPE_INT_RGB),"png",out);
+        var file=new org.springframework.mock.web.MockMultipartFile("image","lesson.png","image/png",out.toByteArray());
+        mvc.perform(multipart("/inbox/"+tutor.id()+"/attachments").file(file).header("Authorization","Bearer "+student.token())).andExpect(status().isForbidden());
+        approved.conversation(UUID.fromString(student.id()),UUID.fromString(tutor.id()));
+        var result=body(mvc.perform(multipart("/inbox/"+tutor.id()+"/attachments").file(file).header("Authorization","Bearer "+student.token())).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        var path="/attachments/"+result.path("attachmentId").asText();
+        mvc.perform(get(path).header("Authorization","Bearer "+tutor.token())).andExpect(status().isOk()).andExpect(content().contentType("image/png"));
+        mvc.perform(get(path).header("Authorization","Bearer "+stranger.token())).andExpect(status().isNotFound());
+        mvc.perform(multipart("/inbox/"+tutor.id()+"/attachments").file(new org.springframework.mock.web.MockMultipartFile("image","bad.svg","image/svg+xml","<svg/>".getBytes())).header("Authorization","Bearer "+student.token())).andExpect(status().isBadRequest());
+    }
     @Test void guestPublicDataAndPrivateResources() throws Exception {
         var tutor=account("TUTOR");
         mvc.perform(put("/tutors/profile").header("Authorization","Bearer "+tutor.token())
@@ -63,15 +128,16 @@ class AdvancedJourneyIntegrationTest {
     }
     @Test void unansweredCallsExpireEvenWithHeartbeatsAndCallFloodIsLimited() throws Exception {
         var student=account("STUDENT");var tutor=account("TUTOR");
+        approved.conversation(UUID.fromString(student.id()),UUID.fromString(tutor.id()));
         when(presence.online(any())).thenReturn(true);
-        var started=postAs("/calls",student,Map.of("peer",tutor.id(),"video",false),200);
+        var started=postAs("/calls",tutor,Map.of("peer",student.id(),"video",false),200);
         var id=UUID.fromString(started.path("id").asText());
         var call=calls.findById(id).orElseThrow();call.setInitiatedAt(Instant.now().minusSeconds(31));calls.save(call);
         callService.expire();
         assertThat(calls.findById(id).orElseThrow().getState()).isEqualTo(com.skillbook.call.CallState.MISSED);
         when(presence.online(any())).thenReturn(false);
-        for(int i=0;i<4;i++) postAs("/calls",student,Map.of("peer",tutor.id(),"video",false),200);
-        postAs("/calls",student,Map.of("peer",tutor.id(),"video",false),409);
+        for(int i=0;i<4;i++) postAs("/calls",tutor,Map.of("peer",student.id(),"video",false),200);
+        postAs("/calls",tutor,Map.of("peer",student.id(),"video",false),409);
     }
     @Test void favouritesAreIdempotentAndPrivate() throws Exception {
         var student=account("STUDENT");var tutor=account("TUTOR");var stranger=account("STUDENT");
@@ -96,6 +162,7 @@ class AdvancedJourneyIntegrationTest {
     }
     @Test void privateMessagesPaginatePersistAndTrackReceiptsAndBlocks() throws Exception {
         var student=account("STUDENT");var tutor=account("TUTOR");var stranger=account("STUDENT");
+        approved.conversation(UUID.fromString(student.id()),UUID.fromString(tutor.id()));
         for(int i=0;i<52;i++) postAs("/inbox/"+tutor.id(),student,Map.of("body","Message "+i),200);
         var thread=body(mvc.perform(get("/inbox/"+student.id()).header("Authorization","Bearer "+tutor.token()))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
@@ -103,48 +170,52 @@ class AdvancedJourneyIntegrationTest {
         mvc.perform(get("/inbox/"+student.id()).param("before",thread.get(0).path("id").asText())
                 .header("Authorization","Bearer "+tutor.token())).andExpect(jsonPath("$.data.length()").value(2));
         mvc.perform(get("/inbox/"+tutor.id()).header("Authorization","Bearer "+stranger.token()))
-                .andExpect(jsonPath("$.data.length()").value(0));
+                .andExpect(status().isForbidden());
         mvc.perform(get("/inbox/"+tutor.id()).param("before",thread.get(0).path("id").asText())
-                .header("Authorization","Bearer "+stranger.token())).andExpect(status().isNotFound());
+                .header("Authorization","Bearer "+stranger.token())).andExpect(status().isForbidden());
         postAs("/inbox/"+student.id()+"/read",tutor,Map.of("ids",List.of(thread.get(49).path("id").asText())),200);
         mvc.perform(get("/inbox/"+tutor.id()).header("Authorization","Bearer "+student.token()))
                 .andExpect(jsonPath("$.data[49].readAt").isNotEmpty()).andExpect(jsonPath("$.data[49].deliveredAt").isNotEmpty());
         mvc.perform(put("/inbox/"+student.id()+"/block").header("Authorization","Bearer "+tutor.token())).andExpect(status().isOk());
         postAs("/inbox/"+tutor.id(),student,Map.of("body","blocked"),409);
-        postAs("/calls",student,Map.of("peer",tutor.id(),"video",false),409);
+        postAs("/calls",student,Map.of("peer",tutor.id(),"video",false),403);
         postAs("/inbox/"+tutor.id()+"/report",student,Map.of("reason","Abusive content"),200);
         mvc.perform(get("/admin/reports").header("Authorization","Bearer "+student.token())).andExpect(status().isForbidden());
     }
     @Test void callLifecycleAuthorizesParticipantsRejectsBusyAndRecordsMissed() throws Exception {
         var student=account("STUDENT");var tutor=account("TUTOR");var stranger=account("STUDENT");
+        approved.conversation(UUID.fromString(student.id()),UUID.fromString(tutor.id()));
+        approved.conversation(UUID.fromString(stranger.id()),UUID.fromString(tutor.id()));
         postAs("/inbox/"+tutor.id(),student,Map.of("body","Hello"),200);
         when(presence.online(any())).thenReturn(true);
-        var call=postAs("/calls",student,Map.of("peer",tutor.id(),"video",true),200);
+        var call=postAs("/calls",tutor,Map.of("peer",student.id(),"video",true),200);
         String path="/calls/"+call.path("id").asText();
         assertThat(call.path("state").asText()).isEqualTo("RINGING");
         postAs(path,stranger,Map.of("action","accept"),404);
-        postAs(path,student,Map.of("action","accept"),409);
+        postAs(path,tutor,Map.of("action","accept"),409);
         assertThatThrownBy(()->callService.signal(UUID.fromString(student.id()),UUID.fromString(call.path("id").asText()),"offer",json.createObjectNode()))
                 .isInstanceOf(IllegalStateException.class);
-        assertThat(postAs("/calls",stranger,Map.of("peer",tutor.id(),"video",false),200).path("state").asText()).isEqualTo("BUSY");
-        assertThat(postAs(path,tutor,Map.of("action","accept"),200).path("state").asText()).isEqualTo("ACCEPTED");
+        assertThat(postAs("/calls",tutor,Map.of("peer",stranger.id(),"video",false),200).path("state").asText()).isEqualTo("BUSY");
+        assertThat(postAs(path,student,Map.of("action","accept"),200).path("state").asText()).isEqualTo("ACCEPTED");
         assertThatThrownBy(()->callService.signal(UUID.fromString(stranger.id()),UUID.fromString(call.path("id").asText()),"ice",json.createObjectNode()))
                 .isInstanceOf(com.skillbook.exception.ResourceNotFoundException.class);
-        callService.signal(UUID.fromString(student.id()),UUID.fromString(call.path("id").asText()),"offer",json.createObjectNode().put("type","offer").put("sdp","test"));
+        callService.signal(UUID.fromString(tutor.id()),UUID.fromString(call.path("id").asText()),"offer",json.createObjectNode().put("type","offer").put("sdp","test"));
         assertThat(postAs(path,tutor,Map.of("action","connected"),200).path("state").asText()).isEqualTo("CONNECTED");
         postAs(path,student,Map.of("action","end"),200);
         assertThat(postAs(path,tutor,Map.of("action","accept"),200).path("state").asText()).isEqualTo("ENDED");
-        var rejected=postAs("/calls",student,Map.of("peer",tutor.id(),"video",false),200);
-        assertThat(postAs("/calls/"+rejected.path("id").asText(),tutor,Map.of("action","reject"),200).path("state").asText()).isEqualTo("REJECTED");
+        var rejected=postAs("/calls",tutor,Map.of("peer",student.id(),"video",false),200);
+        assertThat(postAs("/calls/"+rejected.path("id").asText(),student,Map.of("action","reject"),200).path("state").asText()).isEqualTo("REJECTED");
         when(presence.online(any())).thenReturn(false);
-        assertThat(postAs("/calls",student,Map.of("peer",tutor.id(),"video",false),200).path("state").asText()).isEqualTo("MISSED");
+        assertThat(postAs("/calls",tutor,Map.of("peer",student.id(),"video",false),200).path("state").asText()).isEqualTo("MISSED");
     }
     JsonNode reserve(Account student,Account tutor) throws Exception {
         mvc.perform(put("/tutors/profile").header("Authorization","Bearer "+tutor.token())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"hourlyRate\":50}")).andExpect(status().isOk());
         var start=OffsetDateTime.now().plusDays(3);
         var slot=postAs("/tutors/availability/slots",tutor,Map.of("startAt",start.toString(),"endAt",start.plusHours(1).toString()),200);
-        return postAs("/bookings",student,Map.of("slotId",slot.path("id").asText()),201);
+        var reservation=postAs("/bookings",student,Map.of("slotId",slot.path("id").asText()),201);
+        approved.booking(UUID.fromString(reservation.path("id").asText()));
+        return body(mvc.perform(get("/bookings/"+reservation.path("id").asText()).header("Authorization","Bearer "+student.token())).andReturn().getResponse().getContentAsString());
     }
     void webhook(String event,String session,String eventId) throws Exception {
         when(stripe.constructEvent(anyString(),anyString())).thenReturn(new StripeGateway.WebhookEvent(event,session,"pi_"+session,Map.of(),eventId));

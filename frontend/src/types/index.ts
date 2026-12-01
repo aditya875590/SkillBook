@@ -123,7 +123,7 @@ interface Booking {
   paymentRequired: boolean
   meetingUrl?: string
   id: string
-  status: 'PENDING_PAYMENT' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED'
+  status: 'PENDING_APPROVAL' | 'PENDING_PAYMENT' | 'CONFIRMED' | 'CANCELLED' | 'COMPLETED'
   reservationExpiresAt?: string
   message: string | null
   amount: number

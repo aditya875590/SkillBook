@@ -1,6 +1,7 @@
 package com.skillbook.notification;
 
 public enum NotificationType {
+    COMMUNICATION_REQUEST,
     BOOKING_CONFIRMED,
     BOOKING_CANCELLED,
     NEW_BOOKING,

@@ -39,7 +39,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@org.springframework.context.annotation.Import(com.skillbook.ApprovedFixtures.class)
 class PaymentIntegrationTest {
+    @Autowired com.skillbook.ApprovedFixtures approved;
 
     private static final String SESSION_ID = "cs_test_123";
     private static final String PAYMENT_INTENT_ID = "pi_test_123";
@@ -286,8 +288,10 @@ class PaymentIntegrationTest {
                                 }
                                 """.formatted(slotId)))
                 .andExpect(status().isCreated()).andReturn();
-        return UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString())
+        var id=UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString())
                 .path("data").path("id").asText());
+        approved.booking(id);
+        return id;
     }
 
     private void stubCheckoutSession() {

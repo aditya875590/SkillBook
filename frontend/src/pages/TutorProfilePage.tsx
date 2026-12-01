@@ -8,11 +8,12 @@ import { Button } from '../components/ui/Button'
 import { TutorExtras } from '../components/TutorExtras'
 import { fetchTutorProfile } from '../services/tutors'
 import { fetchAvailability } from '../services/availability'
-import { createBooking } from '../services/bookings'
 import { getStoredUser } from '../services/auth'
 import type { AvailabilitySlot, TutorProfile } from '../types'
 import api from '../services/api'
 import { authUrl } from '../services/navigation'
+import { RequestModal } from '../components/RequestModal'
+import { listRequests } from '../services/requests'
 
 function TutorProfilePage() {
   const params = useParams<{ userId: string }>()
@@ -34,6 +35,10 @@ function TutorProfilePage() {
   const [message, setMessage] = useState('')
   const [paymentsEnabled, setPaymentsEnabled] = useState<boolean | null>(null)
   const [sandbox,setSandbox] = useState(false)
+  const [requestOpen,setRequestOpen]=useState(query.get('action')==='request')
+  const [consultation,setConsultation]=useState(query.get('action')==='consultation')
+  const [subject,setSubject]=useState(''),[video,setVideo]=useState(true),[day,setDay]=useState('')
+  const [communication,setCommunication]=useState<'none'|'pending'|'approved'>('none')
   useEffect(() => {
     if (user?.role === 'STUDENT') api.get('/bookings/settings')
       .then(({data}) => {setPaymentsEnabled(data.data.paymentsEnabled);setSandbox(data.data.sandbox)})
@@ -57,6 +62,14 @@ function TutorProfilePage() {
   }, [userId])
 
   const isStudentViewer = user?.role === 'STUDENT'
+  useEffect(()=>{
+    if(!isStudentViewer||!userId)return
+    let active=true
+    void Promise.all([api.get('/inbox'),listRequests()]).then(([contacts,requests])=>{
+      if(active)setCommunication(contacts.data.data.some((c:{id:string})=>c.id===userId)?'approved':requests.some(r=>r.request.tutorId===userId&&r.request.state==='PENDING')?'pending':'none')
+    }).catch(()=>{})
+    return()=>{active=false}
+  },[isStudentViewer,userId])
   useEffect(()=>{
     if(!isStudentViewer || !userId)return
     if(query.get('action')==='favourite') {
@@ -87,7 +100,7 @@ function TutorProfilePage() {
     setBookingError('')
     setSuccess('')
     try {
-      const booking = await createBooking({ slotId: slot.id, message: message.trim() || undefined })
+      const booking = (await api.post('/bookings',{slotId:slot.id,message:message.trim()||undefined,subject,purpose:message,consultation,video})).data.data
       navigate(`/bookings?booked=${booking.id}`)
     } catch (err) {
       setBookingError(err instanceof Error ? err.message : 'Booking failed. Please try again.')
@@ -95,8 +108,6 @@ function TutorProfilePage() {
       setBookingSlotId(null)
     }
   }
-
-  const messageUrl = `/inbox?${new URLSearchParams({to:userId ?? '', name:profile?.name ?? 'Tutor'})}`
 
   return (
     <AppShell>
@@ -132,7 +143,11 @@ function TutorProfilePage() {
               <p className="mt-4 text-2xl font-bold text-primary">
                 ₹{profile.hourlyRate}<span className="text-sm font-normal text-text-secondary"> /hr</span>
               </p>
-                <Link className="action mt-5" to={messageUrl}>Message tutor ↗</Link>
+                {(!user||isStudentViewer)&&<div className="profile-actions">
+                  <button className="action" onClick={()=>{setConsultation(false);document.getElementById('availability')?.scrollIntoView({behavior:'smooth'})}}>Book a Lesson ↗</button>
+                  <button className="action-secondary" onClick={()=>{setConsultation(true);document.getElementById('availability')?.scrollIntoView({behavior:'smooth'})}}>Schedule a Consultation</button>
+                  <button className="text-sm font-semibold text-primary" onClick={()=>communication==='none'?setRequestOpen(true):navigate(`/inbox?to=${userId}${communication==='pending'?'&tab=requests':''}`)}>{communication==='approved'?'Open conversation':communication==='pending'?'View pending request':'Request a Conversation'}</button>
+                </div>}
                 {(!user || isStudentViewer) && <button className="mt-3 text-sm underline" onClick={async()=>{
                   if(!user){navigate(authUrl(`/tutors/${userId}?action=favourite`));return}
                   try{if(saved)await api.delete(`/favourites/${userId}`);else await api.put(`/favourites/${userId}`);setSaved(!saved)}
@@ -166,18 +181,19 @@ function TutorProfilePage() {
 
               {(!user || isStudentViewer) && (
                 <>
-                  <h2 className="mt-8 text-lg font-semibold text-text">Available times</h2>
-                  <p className="mt-1 text-sm text-text-secondary">Choose a time and confirm your lesson. {paymentsEnabled === false && 'No payment is required during development.'} Times shown in {Intl.DateTimeFormat().resolvedOptions().timeZone}.</p>
+                  <h2 id="availability" className="mt-8 text-lg font-semibold text-text">{consultation?'Schedule an introductory consultation':'Book a lesson'}</h2>
+                  <p className="mt-1 text-sm text-text-secondary">Choose an available time. Your teacher approves before checkout. {paymentsEnabled === false && 'No payment is required during development.'} Times shown in {Intl.DateTimeFormat().resolvedOptions().timeZone}.</p>
+                  <label className="mt-4 block text-sm">Filter by date <input className="rounded-lg border border-border bg-surface p-2" aria-label="Availability date" type="date" min={new Date().toLocaleDateString('en-CA')} value={day} onChange={e=>setDay(e.target.value)}/></label>
                   {success && <Alert type="success">{success}</Alert>}
                   {bookingError && <Alert type="error">{bookingError}</Alert>}
-                  {slotsError && <p>We couldn't load availability. You can still message this tutor.</p>}
+                   {slotsError && <p>We couldn't load availability. You can still request a conversation.</p>}
                   {loadingSlots ? (
                     <div className="flex justify-center py-10 text-text-secondary"><Spinner /></div>
                   ) : slots.filter((s) => s.status === 'AVAILABLE').length === 0 ? (
                     <p className="mt-3 text-sm text-text-secondary/70">No upcoming availability right now.</p>
                   ) : (
                     <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      {slots.filter((s) => s.status === 'AVAILABLE').map((slot) => (
+                      {slots.filter((s) => s.status === 'AVAILABLE'&&(!day||new Date(s.startAt).toLocaleDateString('en-CA')===day)).map((slot) => (
                         <li key={slot.id} className="flex items-center justify-between gap-3 rounded-lg border border-border-input bg-surface-input px-4 py-3">
                           <div>
                             <p className="text-sm font-semibold text-text">
@@ -189,23 +205,26 @@ function TutorProfilePage() {
                               {new Date(slot.endAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}
                             </p>
                           </div>
-                          <Button disabled={bookingSlotId !== null} onClick={() => user ? setSelectedSlot(slot) : navigate(authUrl(`/tutors/${userId}?slot=${slot.id}`))}>{user ? 'Select time' : 'Sign in to book'}</Button>
+                          <Button disabled={bookingSlotId !== null} onClick={() => user ? setSelectedSlot(slot) : navigate(authUrl(`/tutors/${userId}?slot=${slot.id}${consultation?'&action=consultation':''}`))}>{user ? 'Select time' : 'Sign in to book'}</Button>
                         </li>
                       ))}
                     </ul>
                   )}
                   {selectedSlot && <section className="mt-5 rounded-xl border border-primary bg-primary/5 p-5" aria-label="Review booking">
                     {sandbox && paymentsEnabled && <p className="mb-3 text-sm font-semibold">Sandbox Mode — No Real Money Will Be Charged</p>}
-                    <p className="eyebrow">Your next lesson</p>
-                    <h3 className="mt-2 font-semibold">Book a session with {profile.name}</h3>
+                    <p className="eyebrow">{consultation?'Your introduction':'Your next lesson'}</p>
+                    <h3 className="mt-2 font-semibold">Request a session with {profile.name}</h3>
                     <p className="mt-2 text-sm">{new Date(selectedSlot.startAt).toLocaleString()} · {Math.round((Date.parse(selectedSlot.endAt) - Date.parse(selectedSlot.startAt)) / 60000)} minutes</p>
                     <p className="mt-3 text-xl font-bold">{paymentsEnabled === false ? 'No payment required' : profile.hourlyRate == null ? 'Rate not set' : `₹${(profile.hourlyRate * (Date.parse(selectedSlot.endAt) - Date.parse(selectedSlot.startAt)) / 3600000).toFixed(2)}`}</p>
-                    <label className="mt-4 block text-sm font-medium">What would you like to learn? (optional)
+                    <label className="mt-4 block text-sm font-medium">Subject<input className="mt-2 block w-full rounded-lg border border-border bg-surface p-3" list="lesson-subjects" maxLength={120} value={subject} onChange={e=>setSubject(e.target.value)}/></label>
+                    <datalist id="lesson-subjects">{profile.skills?.map(s=><option key={s.id} value={s.name}/>)}</datalist>
+                    {consultation&&<label className="mt-4 block text-sm">Consultation preference <select value={video?'video':'audio'} onChange={e=>setVideo(e.target.value==='video')}><option value="video">Video</option><option value="audio">Audio</option></select></label>}
+                    <label className="mt-4 block text-sm font-medium">{consultation?'Consultation purpose':'What would you like to learn?'}
                       <textarea className="mt-2 block w-full rounded-lg border border-border bg-surface p-3" value={message} onChange={e => setMessage(e.target.value)} maxLength={500} rows={3} placeholder="Share a goal or topic for your lesson…" />
                     </label>
-                    <p className="my-3 text-xs text-text-secondary">Your booking appears in My Bookings immediately and your teacher is notified. {paymentsEnabled === false ? 'No checkout or payment is required. You can cancel before the lesson starts without a fee.' : paymentsEnabled === true ? 'For paid lessons, cancel more than 24 hours ahead for a full refund; within 24 hours, a 50% fee applies.' : 'Payment requirements will be shown with your saved booking.'}</p>
+                    <p className="my-3 text-xs text-text-secondary">Your teacher has up to 24 hours (or the session start) to accept. After approval, paid sessions have a 30-minute checkout window. You can cancel a pending request from Messages → Requests.</p>
                     <div className="flex gap-2">
-                      <Button disabled={profile.hourlyRate == null} loading={bookingSlotId !== null} onClick={() => handleBook(selectedSlot)}>Confirm booking</Button>
+                      <Button disabled={profile.hourlyRate == null||!subject.trim()||(consultation&&!message.trim())} loading={bookingSlotId !== null} onClick={() => handleBook(selectedSlot)}>Send booking request</Button>
                       <Button variant="secondary" disabled={bookingSlotId !== null} onClick={() => setSelectedSlot(null)}>Back</Button>
                     </div>
                   </section>}
@@ -216,6 +235,7 @@ function TutorProfilePage() {
           </div>
         </div>
       ) : null}
+      {requestOpen&&profile&&userId&&<RequestModal tutorId={userId} name={profile.name} subjects={profile.skills?.map(s=>s.name)||[]} onClose={()=>setRequestOpen(false)}/>}
     </AppShell>
   )
 }

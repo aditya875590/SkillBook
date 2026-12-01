@@ -22,7 +22,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@org.springframework.context.annotation.Import(com.skillbook.ApprovedFixtures.class)
 class DevelopmentAccountsIntegrationTest {
+    @Autowired com.skillbook.ApprovedFixtures approved;
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired UserRepository users;
@@ -46,12 +48,14 @@ class DevelopmentAccountsIntegrationTest {
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("data");
     }
     private JsonNode book(JsonNode student, JsonNode slot) throws Exception {
-        return json.readTree(mvc.perform(post("/bookings").header("Authorization", auth(student)).contentType(MediaType.APPLICATION_JSON)
+        var result=json.readTree(mvc.perform(post("/bookings").header("Authorization", auth(student)).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"slotId\":\"" + slot.path("id").asText() + "\"}"))
-                .andExpect(status().isCreated()).andExpect(jsonPath("$.data.status").value("CONFIRMED"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.data.status").value("PENDING_APPROVAL"))
                 .andExpect(jsonPath("$.data.paymentRequired").value(false))
                 .andExpect(jsonPath("$.data.payment").isEmpty())
                 .andReturn().getResponse().getContentAsString()).path("data");
+        approved.booking(UUID.fromString(result.path("id").asText()));
+        return result;
     }
 
     @Test void paymentFreeBookingCancellationAndRebooking() throws Exception {

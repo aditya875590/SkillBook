@@ -36,7 +36,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@org.springframework.context.annotation.Import(com.skillbook.ApprovedFixtures.class)
 class BookingIntegrationTest {
+    @Autowired com.skillbook.ApprovedFixtures approved;
 
     @Autowired
     private MockMvc mockMvc;
@@ -154,6 +156,7 @@ class BookingIntegrationTest {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString())
                 .path("data").path("id").asText();
+        approved.booking(UUID.fromString(body));
         return UUID.fromString(body);
     }
 
@@ -181,6 +184,7 @@ class BookingIntegrationTest {
         userRepository.flush();
         mockMvc.perform(get("/students/matches").header("Authorization","Bearer "+student))
                 .andExpect(jsonPath("$.data[0].matched").value(1)).andExpect(jsonPath("$.data[0].wanted").value(2));
+        approved.conversation(studentId,tutorId);
         mockMvc.perform(post("/inbox/"+tutorId).header("Authorization","Bearer "+student)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"body\":\"Do you teach beginners?\"}"))
                 .andExpect(status().isOk());
@@ -189,7 +193,7 @@ class BookingIntegrationTest {
         mockMvc.perform(post("/inbox/"+studentId).header("Authorization","Bearer "+tutor)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"body\":\"Yes!\"}")).andExpect(status().isOk());
         mockMvc.perform(get("/inbox/"+tutorId).header("Authorization","Bearer "+other))
-                .andExpect(jsonPath("$.data.length()").value(0));
+                .andExpect(status().isForbidden());
         var booking = createBooking(student,createSlot(tutor,nowPlusHoursIso(24),nowPlusHoursIso(25)));
         // Fixture represents a settled lesson; pending reservations cannot share meeting links.
         bookingRepository.findById(booking).orElseThrow().setStatus(BookingStatus.CONFIRMED);
@@ -241,7 +245,7 @@ class BookingIntegrationTest {
                                 }
                                 """.formatted(slotId)))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.status").value("PENDING_PAYMENT"))
+                .andExpect(jsonPath("$.data.status").value("PENDING_APPROVAL"))
                 .andExpect(jsonPath("$.data.reservationExpiresAt").isNotEmpty())
                 .andExpect(jsonPath("$.data.message").value("Looking forward to it!"))
                 .andExpect(jsonPath("$.data.amount").value(40.00))

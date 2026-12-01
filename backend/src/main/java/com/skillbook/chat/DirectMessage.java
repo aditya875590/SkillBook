@@ -7,6 +7,7 @@ import java.util.UUID;
 
 @Entity @Table(name="direct_messages") @Getter @NoArgsConstructor
 class DirectMessage extends BaseEntity {
+    @Setter private UUID attachmentId;
     @Setter private java.time.LocalDateTime deliveredAt;
     @Setter private java.time.LocalDateTime readAt;
     @Column(nullable=false) private UUID senderId;

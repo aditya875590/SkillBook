@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import api from '../services/api'
+import { listRequests,type CommunicationRequest } from '../services/requests'
+import { Avatar } from './ui/Avatar'
 import { apiErrorMessage, getStoredUser } from '../services/auth'
 import { connectLive, sendLive, subscribeLive } from '../services/realtime'
 
@@ -20,6 +22,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
   const [sharing, setSharing] = useState(false)
   const [duration, setDuration] = useState(0)
   const [peerName,setPeerName] = useState('Participant')
+  const [session,setSession]=useState<CommunicationRequest>()
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([])
   const local = useRef<MediaStream>(), remote = useRef(new MediaStream()), screen = useRef<MediaStream>()
   const pc = useRef<RTCPeerConnection>()
@@ -133,6 +136,11 @@ export function CallProvider({ children }: { children: ReactNode }) {
     if(call?.id) {
       let mounted=true
       api.get(`/calls/${call.id}`).then(({data})=>{if(mounted)setPeerName(data.data.peerName)}).catch(()=>{})
+      setSession(undefined)
+      const peer=call.callerId===uid?call.calleeId:call.callerId
+      void listRequests().then(rows=>{
+        if(mounted)setSession(rows.filter(r=>r.request.state==='ACCEPTED'&&r.startAt&&Date.parse(r.endAt!)>Date.now()&&(r.request.studentId===peer||r.request.tutorId===peer)).sort((a,b)=>Date.parse(a.startAt!)-Date.parse(b.startAt!))[0])
+      }).catch(()=>{})
       const previous=document.activeElement as HTMLElement | null
       panel.current?.querySelector<HTMLElement>('button')?.focus()
       return ()=>{mounted=false;previous?.focus({preventScroll:true})}
@@ -234,6 +242,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
       else if(!event.shiftKey && document.activeElement===last){event.preventDefault();first.focus()}
     }}>
       <header><h2>{call.video ? 'Video' : 'Audio'} call · {peerName}</h2><p role="status">{call.state.replace(/_/g,' ')} {call.connectedAt && active(call) && `· ${Math.floor(duration / 60)}:${String(duration % 60).padStart(2,'0')}`}</p></header>
+      {session&&<p className="text-sm">Upcoming {session.request.kind.toLowerCase()}: {session.request.subject} · {new Date(session.startAt!).toLocaleString()} ({Intl.DateTimeFormat().resolvedOptions().timeZone})</p>}
+      {(!call.video||call.state==='RINGING')&&<div className="call-identity"><Avatar name={peerName} userId={call.callerId===uid?call.calleeId:call.callerId} size="lg"/><h3>{peerName}</h3><p>{call.state==='RINGING'?(call.calleeId===uid?'Your teacher is calling…':'Waiting for an answer…'):'Your learning, connected.'}</p></div>}
       {call.state==='MISSED' && <p>The participant is offline or did not answer. You can leave a message.</p>}
       {call.state==='BUSY' && <p>A participant is already on another call. Please try again later.</p>}
       {error && <p role="alert">{error}</p>}
@@ -253,7 +263,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
             <button disabled={call.state !== 'CONNECTED'} onClick={() => void shareScreen()}>{sharing ? 'Stop sharing' : 'Share screen'}</button>
             <button onClick={() => void panel.current?.requestFullscreen().catch(() => setError('Full screen unavailable.'))}>Full screen</button>
           </>}
-          <button onClick={() => void end()}>End call</button>
+          <button aria-label="End call" onClick={() => void end()}>End call</button>
         </>}
         {!active(call) && <button onClick={() => { cleanup(); update(null); setError('') }}>Close</button>}
       </div>

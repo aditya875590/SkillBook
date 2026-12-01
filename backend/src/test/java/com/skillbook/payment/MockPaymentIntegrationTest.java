@@ -27,7 +27,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:mock_payments;DB_CLOSE_DELAY=-1;MODE=PostgreSQL",
         "LOCAL_MOCK_PAYMENTS=true","PAYMENT_MODE=sandbox","app.booking.payments-enabled=true"})
 @ActiveProfiles({"local","test"}) @AutoConfigureMockMvc
+@org.springframework.context.annotation.Import(com.skillbook.ApprovedFixtures.class)
 class MockPaymentIntegrationTest {
+    @Autowired com.skillbook.ApprovedFixtures approved;
     @Autowired MockMvc mvc;
     @Autowired UserRepository users;
     @Autowired TutorProfileRepository tutors;
@@ -51,6 +53,7 @@ class MockPaymentIntegrationTest {
         });
         String token=jwt.generateToken(email,"STUDENT");
         UUID id=service.createBooking(email,new BookingCreateRequest(slotId,null)).id();
+        approved.booking(id);
         for(String outcome:new String[]{"failed","pending","success"}) {
             mvc.perform(post("/bookings/"+id+"/mock-payment").header("Authorization","Bearer "+token)
                     .contentType(MediaType.APPLICATION_JSON).content("{\"outcome\":\""+outcome+"\"}"))
@@ -63,6 +66,7 @@ class MockPaymentIntegrationTest {
         service.cancelBooking(email,id);
         assertThat(payments.findByBookingId(id).orElseThrow().getStatus()).isEqualTo(PaymentStatus.REFUNDED);
         UUID next=service.createBooking(email,new BookingCreateRequest(slotId,null)).id();
+        approved.booking(next);
         mvc.perform(post("/bookings/"+next+"/mock-payment").header("Authorization","Bearer "+token)
                 .contentType(MediaType.APPLICATION_JSON).content("{\"outcome\":\"expired\"}")).andExpect(status().isOk());
         assertThat(bookings.findById(next).orElseThrow().getStatus()).isEqualTo(BookingStatus.CANCELLED);

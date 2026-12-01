@@ -1,4 +1,4 @@
-import { useLayoutEffect, useState } from 'react'
+import { useEffect,useLayoutEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { DarkModeToggle } from './ui/DarkModeToggle'
@@ -6,12 +6,21 @@ import { NotificationBell } from './NotificationBell'
 import { Brand } from './Brand'
 import { Avatar } from './ui/Avatar'
 import { getStoredUser, clearSession } from '../services/auth'
+import { listRequests } from '../services/requests'
+import { subscribeLive } from '../services/realtime'
 
 function AppShell({ children, photoVersion = 0 }: { children: ReactNode; photoVersion?: number }) {
   const navigate = useNavigate()
   const location = useLocation()
   const [mobileOpen, setMobileOpen] = useState(false)
   const user = getStoredUser()
+  const [requestCount,setRequestCount]=useState(0)
+  useEffect(()=>{
+    if(user?.role!=='TUTOR')return
+    const refresh=()=>listRequests().then(rows=>setRequestCount(rows.filter(r=>!r.request.seen&&r.request.state==='PENDING').length)).catch(()=>{})
+    void refresh();const off=subscribeLive(e=>{if(['request','connected'].includes(e.type))void refresh()})
+    return off
+  },[user?.id,user?.role])
   useLayoutEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
     setMobileOpen(false)
@@ -61,7 +70,7 @@ function AppShell({ children, photoVersion = 0 }: { children: ReactNode; photoVe
                     : 'text-text-secondary hover:bg-surface-input hover:text-text'
                 }`}
               >
-                {link.label}
+                {link.label} {link.to==='/inbox'&&requestCount>0&&<span className="unread-badge" aria-label={`${requestCount} unread requests`}>{requestCount}</span>}
               </Link>
             ))}
           </nav>
@@ -128,7 +137,7 @@ function AppShell({ children, photoVersion = 0 }: { children: ReactNode; photoVe
                     : 'text-text-secondary hover:bg-surface-input hover:text-text'
                 }`}
               >
-                {link.label}
+                {link.label} {link.to==='/inbox'&&requestCount>0&&<span className="unread-badge">{requestCount}</span>}
               </Link>
             ))}
           </nav>

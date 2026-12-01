@@ -19,6 +19,7 @@ import type { Booking, PaymentStatus } from '../types'
 
 const STATUS_CLASSES: Record<Booking['status'], string> = {
   PENDING_PAYMENT: 'bg-primary/10 text-primary',
+  PENDING_APPROVAL: 'bg-primary/10 text-primary',
   CONFIRMED: 'bg-success-bg text-success',
   CANCELLED: 'bg-surface-input text-text-secondary',
   COMPLETED: 'bg-primary/10 text-primary',
@@ -241,6 +242,7 @@ function MyBookingsPage() {
                       </p>
                     )}
                     {!booking.payment && booking.paymentRequired && <p className="text-xs text-text-secondary">Payment pending</p>}
+                    {booking.status==='PENDING_APPROVAL'&&<p className="text-sm">Waiting for teacher approval. <Link className="underline text-primary" to={`/inbox?tab=requests&to=${role==='TUTOR'?booking.student.id:booking.tutor.id}`}>Manage request ↗</Link></p>}
                     {booking.status==='PENDING_PAYMENT' && booking.reservationExpiresAt && <p className="text-xs">Reserved until {new Date(booking.reservationExpiresAt).toLocaleTimeString()}. Unpaid reservations expire automatically.</p>}
                     {booking.payment?.provider==='MOCK' && <strong className="text-sm">LOCAL MOCK — No money moved</strong>}
                     {booking.message && (
@@ -263,10 +265,10 @@ function MyBookingsPage() {
                       )}
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2 sm:flex-col sm:items-end">
-                    <Button variant="secondary" aria-expanded={openChat === booking.id}
+                    {booking.status!=='PENDING_APPROVAL'&&<Button variant="secondary" aria-expanded={openChat === booking.id}
                       onClick={() => setOpenChat(openChat === booking.id ? null : booking.id)}>
                       {openChat === booking.id ? 'Close chat' : 'Chat'}
-                    </Button>
+                    </Button>}
                     {role === 'STUDENT' && canPay(booking) && booking.payment?.provider!=='MOCK' && (
                       <Button
                         variant="primary"

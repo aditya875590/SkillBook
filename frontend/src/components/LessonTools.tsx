@@ -14,7 +14,7 @@ export function LessonTools({b,tutor}:{b:Booking;tutor:boolean}) {
   useEffect(()=>{setSaved(b.meetingUrl);setLink(b.meetingUrl || '')},[b.meetingUrl])
   return <div className="mt-3 space-y-2">
     {b.status==='CONFIRMED' && <>
-      <Button disabled={calls.busy} onClick={()=>calls.start(tutor?b.student.id:b.tutor.id,true)}>Start in-app video lesson</Button>
+      {tutor&&<Button disabled={calls.busy} onClick={()=>calls.start(b.student.id,true)}>Start in-app video lesson</Button>}
       {saved && <a className="font-semibold text-primary underline" href={saved} target="_blank" rel="noreferrer">Join video lesson ↗</a>}
       {tutor && <details><summary className="cursor-pointer text-sm font-semibold">{saved?'Edit':'Add'} lesson link</summary>
         <form className="mt-2 space-y-2" onSubmit={async e=>{

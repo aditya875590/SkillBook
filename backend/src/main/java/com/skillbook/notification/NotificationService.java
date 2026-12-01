@@ -38,6 +38,9 @@ public class NotificationService {
     private final MailService mailService;
 
     // ---------- queries ----------
+    public void notifyRequest(User recipient,String message) {
+        create(recipient,NotificationType.COMMUNICATION_REQUEST,null,message);
+    }
 
     @Transactional(readOnly = true)
     public List<NotificationResponse> list(String email) {

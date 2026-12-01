@@ -46,7 +46,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@org.springframework.context.annotation.Import(com.skillbook.ApprovedFixtures.class)
 class NotificationIntegrationTest {
+    @Autowired com.skillbook.ApprovedFixtures approved;
 
     private static final String SESSION_ID = "cs_test_notif";
     private static final String PAYMENT_INTENT_ID = "pi_test_notif";
@@ -188,6 +190,9 @@ class NotificationIntegrationTest {
                 .andExpect(status().isCreated()).andReturn();
         var id = UUID.fromString(objectMapper.readTree(result.getResponse().getContentAsString())
                 .path("data").path("id").asText());
+        approved.booking(id);
+        notificationRepository.deleteAll(notificationRepository.findAll().stream()
+                .filter(n->n.getType()==com.skillbook.notification.NotificationType.COMMUNICATION_REQUEST).toList());
         // Notification fixtures model existing confirmed bookings; the payment suite verifies
         // that new paid reservations only emit confirmation after provider settlement.
         transactions.executeWithoutResult(tx -> {

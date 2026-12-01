@@ -17,6 +17,7 @@ class ChatService {
     private final ChatRepository messages;
     private final ApplicationEventPublisher events;
     private final UserBlockRepository blocks;
+    private final InteractionPolicy policy;
 
     record Changed(UUID room) {}
     record Entry(UUID id, UUID senderId, String body, LocalDateTime createdAt) {
@@ -30,6 +31,7 @@ class ChatService {
         var missing = new ResourceNotFoundException("Booking", "id", id);
         var booking = bookings.findById(id).orElseThrow(() -> missing);
         var student = booking.getStudent();
+        policy.history(student.getId(),booking.getSlot().getTutor().getId());
         if (student.isActive() && student.getEmail().equals(email)) return student.getId();
         var tutor = booking.getSlot().getTutor();
         if (tutor.isActive() && tutor.getEmail().equals(email)) return tutor.getId();

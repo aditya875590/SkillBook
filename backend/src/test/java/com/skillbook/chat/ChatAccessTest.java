@@ -17,7 +17,7 @@ class ChatAccessTest {
     final UUID room = UUID.randomUUID();
     final BookingRepository bookings = mock(BookingRepository.class);
     final ChatRepository messages = mock(ChatRepository.class);
-    final ChatService chat = new ChatService(bookings, messages, mock(ApplicationEventPublisher.class), mock(UserBlockRepository.class));
+    final ChatService chat = new ChatService(bookings, messages, mock(ApplicationEventPublisher.class), mock(UserBlockRepository.class),mock(InteractionPolicy.class));
 
     ChatAccessTest() {
         var student = mock(User.class);

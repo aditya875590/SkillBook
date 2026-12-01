@@ -2,6 +2,68 @@
 
 Paths are relative to the repository root. `+` identifies a new file.
 
+## Request-based communication update — 2026-12-01
+
+The earlier extension manifest follows this section. This update changes:
+
+```text
+README.md
+REALTIME-API.md
+VERIFICATION.md
+MODIFIED-FILES.md
++ REQUEST-BASED-COMMUNICATION.md
+backend/src/main/java/com/skillbook/booking/BookingService.java
+backend/src/main/java/com/skillbook/booking/BookingStatus.java
+backend/src/main/java/com/skillbook/booking/dto/BookingCreateRequest.java
+backend/src/main/java/com/skillbook/call/CallService.java
+backend/src/main/java/com/skillbook/chat/ChatService.java
+backend/src/main/java/com/skillbook/chat/DirectController.java
+backend/src/main/java/com/skillbook/chat/DirectMessage.java
+backend/src/main/java/com/skillbook/chat/InteractionPolicy.java
++ backend/src/main/java/com/skillbook/chat/AttachmentController.java
++ backend/src/main/java/com/skillbook/chat/Conversation.java
++ backend/src/main/java/com/skillbook/chat/ConversationRepository.java
++ backend/src/main/java/com/skillbook/chat/ConversationRequest.java
++ backend/src/main/java/com/skillbook/chat/ConversationRequestRepository.java
++ backend/src/main/java/com/skillbook/chat/MessageAttachment.java
++ backend/src/main/java/com/skillbook/chat/MessageAttachmentRepository.java
++ backend/src/main/java/com/skillbook/chat/RequestController.java
++ backend/src/main/java/com/skillbook/chat/RequestScheduler.java
++ backend/src/main/java/com/skillbook/chat/RequestService.java
+backend/src/main/java/com/skillbook/notification/NotificationService.java
+backend/src/main/java/com/skillbook/notification/NotificationType.java
++ backend/src/main/resources/db/migration/V16__communication_approval.sql
++ backend/src/test/java/com/skillbook/ApprovedFixtures.java
+backend/src/test/java/com/skillbook/AdvancedJourneyIntegrationTest.java
+backend/src/test/java/com/skillbook/DevelopmentAccountsIntegrationTest.java
+backend/src/test/java/com/skillbook/booking/BookingIntegrationTest.java
+backend/src/test/java/com/skillbook/chat/ChatAccessTest.java
+backend/src/test/java/com/skillbook/notification/NotificationIntegrationTest.java
+backend/src/test/java/com/skillbook/payment/MockPaymentIntegrationTest.java
+backend/src/test/java/com/skillbook/payment/PaymentIntegrationTest.java
+frontend/e2e/advanced-journey.spec.ts
+frontend/e2e/connected-lesson.spec.ts
+frontend/src/components/AppShell.tsx
+frontend/src/components/BookingChat.tsx
+frontend/src/components/CallProvider.tsx
+frontend/src/components/LessonTools.tsx
+frontend/src/components/NotificationBell.tsx
++ frontend/src/components/RequestModal.tsx
+frontend/src/pages/Inbox.tsx
+frontend/src/pages/MyBookingsPage.tsx
+frontend/src/pages/TutorProfilePage.tsx
++ frontend/src/services/requests.ts
+frontend/src/styles/index.css
+frontend/src/types/index.ts
++ docs/screenshots/teacher-requests-desktop.png
++ docs/screenshots/README.md
++ docs/screenshots/student-pending-mobile.png
++ docs/screenshots/conversation-desktop.png
++ docs/screenshots/conversation-student-desktop.png
++ docs/screenshots/conversation-mobile.png
++ docs/screenshots/video-call-desktop.png
+```
+
 ## Configuration and documentation
 
 ```text

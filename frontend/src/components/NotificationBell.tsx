@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppNotification } from '../types'
+import { subscribeLive } from '../services/realtime'
 import {
   getUnreadCount,
   listNotifications,
@@ -23,6 +24,7 @@ function NotificationBell() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const panelRef = useRef<HTMLDivElement | null>(null)
+  useEffect(()=>subscribeLive(e=>{if(e.type==='request')void refreshCount()}),[])
 
   const refreshCount = useCallback(async () => {
     try {

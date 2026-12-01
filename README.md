@@ -1,6 +1,6 @@
 # SkillBook
 
-A tutoring marketplace built with Spring Boot and React. Students discover tutors, save learning goals, message before booking, book lessons, and chat privately with their tutor.
+A tutoring marketplace built with Spring Boot and React. Students discover tutors, request conversations or consultations, and book lessons. Teacher approval unlocks private messaging and teacher-initiated calls.
 
 ## Documentation
 
@@ -36,7 +36,9 @@ These are the ports used by this project's current local run. Framework defaults
 - Booking with slot locking, cancellation policy, and session completion/reminders.
 - Payment-free local development bookings, with payment requirements stored per booking.
 - Admin-only account deactivation, session revocation, and preserved booking/message history.
-- Pre-booking inbox, persistent booking chat, and WebSocket change notifications.
+- Request-based inbox, persistent booking chat, and live teacher approvals.
+- Consultations and lessons with approval-before-payment reservations.
+- Responsive messaging workspace with request status panels, private image sharing, emoji controls, and a collapsible information drawer.
 - Tutor-provided Zoom/Google Meet lesson links, visible to booking participants.
 - Reviews after completed lessons and tutor booking/payment summaries.
 - Stripe Checkout, signed webhook handling, and refund integration.
@@ -47,7 +49,7 @@ These are the ports used by this project's current local run. Framework defaults
 - Participant blocking/reporting and short-lived TURN credentials.
 - In-app notifications; optional Brevo transactional email or SMTP.
 
-Native audio/video controls are available in messages and confirmed bookings.
+Teachers can initiate native audio/video calls from approved conversations and confirmed bookings; students receive calls.
 Existing external meeting links remain supported. Public registration supports
 students and tutors; administrators can manage account deactivation at `/admin/accounts`.
 See the verification report for tested scenarios and remaining integration checks.
@@ -57,7 +59,7 @@ See the verification report for tested scenarios and remaining integration check
 | Layer | Technology |
 | --- | --- |
 | Backend | Java 21, Spring Boot 3.3.5, Maven |
-| Data | PostgreSQL, Spring Data JPA/Hibernate, Flyway V1–V15 |
+| Data | PostgreSQL, Spring Data JPA/Hibernate, Flyway V1–V16 |
 | Security | Spring Security, BCrypt, JWT |
 | Frontend | React 18, TypeScript, React Router 7, Vite 7, Tailwind |
 | Testing | JUnit, Mockito, MockMvc, H2, PostgreSQL Testcontainers, Playwright, JaCoCo |
@@ -85,7 +87,7 @@ For first-time environment setup, dependencies, database options, shutdown, and 
 ## Verification
 
 The pre-extension baseline on **2026-11-22** had 141 passing tests.
-On **2026-11-30**, the advanced implementation passed 165 Java tests and all
+On **2026-12-01**, the request-based implementation passed 169 Java tests and all
 8 Playwright scenarios; one PostgreSQL/Testcontainers test was skipped because
 Docker was unavailable. The frontend production build also passed.
 See [VERIFICATION.md](VERIFICATION.md) for test scope and external checks.
@@ -113,3 +115,4 @@ Tests use disposable H2 and mocked payment integrations. The browser suite uses 
 - Admin reactivation, broader moderation tools, and rescheduling are not implemented.
 
 Earlier phase plans and test reports describe historical milestones; they are not proof that all phases are complete.
+- [Request-based messaging, consultation approvals, and communication API](REQUEST-BASED-COMMUNICATION.md)

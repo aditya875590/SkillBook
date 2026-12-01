@@ -43,6 +43,7 @@ public class BookingService {
     private final PaymentService paymentService;
     private final NotificationService notificationService;
     private final jakarta.persistence.EntityManager entityManager;
+    private final com.skillbook.chat.RequestService requests;
 
     @Transactional
     public BookingResponse createBooking(String email, BookingCreateRequest request) {
@@ -68,14 +69,12 @@ public class BookingService {
 
         Booking booking = new Booking(student, slot, request.message(), amount);
         booking.setPaymentRequired(paymentsEnabled && amount.signum() > 0);
-        if (booking.isPaymentRequired()) {
-            booking.setStatus(BookingStatus.PENDING_PAYMENT);
-            booking.setReservationExpiresAt(now.plusMinutes(30).isBefore(slot.getStartAt()) ? now.plusMinutes(30) : slot.getStartAt());
-        }
+        booking.setStatus(BookingStatus.PENDING_APPROVAL);
+        booking.setReservationExpiresAt(now.plusHours(24).isBefore(slot.getStartAt()) ? now.plusHours(24) : slot.getStartAt());
         booking.setCurrency("INR");
         booking = bookingRepository.save(booking);
         slot.setStatus(AvailabilitySlotStatus.BOOKED);
-        if (!booking.isPaymentRequired()) notificationService.notifyBookingCreated(booking);
+        requests.forBooking(booking,request.subject(),request.purpose(),request.consultation(),request.video());
         return withPayment(booking);
     }
 

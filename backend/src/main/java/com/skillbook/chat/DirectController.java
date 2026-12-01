@@ -25,20 +25,25 @@ public class DirectController {
     private final Presence presence;
     private final UserBlockRepository blocks;
     private final AbuseReportRepository reports;
+    private final ConversationRepository conversations;
+    private final com.skillbook.user.UserRepository users;
 
     record Contact(UUID id, String name, String preview, LocalDateTime lastMessageAt, long unread, boolean online) {}
     @GetMapping @Transactional(readOnly=true)
     public ApiResponse<List<Contact>> contacts(Principal p) {
         var me=policy.user(p.getName()).getId();
-        return ApiResponse.ok(messages.contacts(me).stream().map(c -> {
-            var latest=messages.thread(me,c.getId(),PageRequest.of(0,1)).getFirst();
-            return new Contact(c.getId(),c.getName(),latest.getBody(),latest.getCreatedAt(),
+        return ApiResponse.ok(conversations.findByStudentIdOrTutorId(me,me).stream().map(conversation -> {
+            var c=users.findById(conversation.getStudentId().equals(me)?conversation.getTutorId():conversation.getStudentId()).orElseThrow();
+            var rows=messages.thread(me,c.getId(),PageRequest.of(0,1));
+            var latest=rows.isEmpty()?null:rows.getFirst();
+            return new Contact(c.getId(),c.getName(),latest==null?"Request accepted · Say hello":latest.getBody(),latest==null?conversation.getCreatedAt():latest.getCreatedAt(),
                     messages.countByRecipientIdAndSenderIdAndReadAtIsNull(me,c.getId()),presence.online(c.getId()));
         }).toList());
     }
     @GetMapping("/{peer}") @Transactional
     public ApiResponse<List<DirectMessage>> thread(Principal p,@PathVariable UUID peer,@RequestParam(required=false) UUID before) {
         var me=policy.user(p.getName()).getId();
+        policy.history(me,peer);
         List<DirectMessage> rows;
         if (before==null) rows=messages.thread(me,peer,PageRequest.of(0,50));
         else {
@@ -69,6 +74,7 @@ public class DirectController {
     @PostMapping("/{peer}/read") @Transactional
     public ApiResponse<Void> read(Principal p,@PathVariable UUID peer,@Valid @RequestBody Receipt receipt) {
         var me=policy.user(p.getName()).getId();
+        policy.history(me,peer);
         boolean changed=false;
         for(var m:messages.findAllById(receipt.ids())) {
             if(m.getSenderId().equals(peer) && m.getRecipientId().equals(me) && m.getReadAt()==null) {

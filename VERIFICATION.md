@@ -1,4 +1,48 @@
-# Verification — 2026-11-30
+# Verification — 2026-12-01
+
+## Request-based communication update
+
+Final Java 21 `SKILLBOOK_BROWSER_TEST=1 mvn verify` completed successfully:
+**170 Java tests discovered, 169 passed, 1 skipped, zero failures/errors**.
+The skipped test is `PostgresConcurrencyTest` because Docker is unavailable.
+All **8 Playwright scenarios** passed inside the Java browser-suite launcher.
+`npm run build` and `git diff --check` also passed.
+
+New server coverage verifies:
+
+* Teacher approval before messaging, private history and calling.
+* Teacher-only call initiation, including rejection of approved students' attempts.
+* Duplicate pending request rejection and idempotent acceptance without duplicate conversations.
+* Unauthorized acceptance, declined/cancelled/expired requests, and new requests after closure.
+* Real-slot consultation rescheduling, unchanged server-calculated price, and approval before checkout.
+* Image upload authorization, participant-only download and unsupported-file rejection.
+
+Updated browser journeys verify:
+
+* Guest request draft survives login; teacher reviews and accepts through Requests.
+* Both inboxes unlock live; students do not see call initiation controls.
+* Messages persist and exchange between independent browser sessions.
+* Separate mobile list/detail views and viewport-contained desktop/mobile composer.
+* Teacher-originated audio/video calls connect to the student; rejection, media denial,
+  device switching, synthetic screen sharing and late-media cleanup still pass.
+* Lesson approval followed by sandbox gateway-fixture settlement and existing lesson tools.
+
+The first browser run exposed a real mobile CSS regression: the sidebar remained
+visible beside the opened thread, and viewport resize could retain a stale height.
+Both were fixed; the final run passed without retries or relaxed layout assertions.
+
+[Desktop/mobile/call screenshots](docs/screenshots/README.md) were captured from
+the actual test application. These are synthetic-media browser tests, not
+physical-device or cross-network TURN verification.
+
+Migration V16 has **not** been executed on PostgreSQL or a configured application
+database. Provider sandbox transactions, physical devices/mobile keyboards,
+Safari/Firefox and TURN remain external checks.
+
+## Previous extension baseline — 2026-11-30
+
+The following baseline details are retained for context; the current results
+above supersede its test counts.
 
 ## Environment
 

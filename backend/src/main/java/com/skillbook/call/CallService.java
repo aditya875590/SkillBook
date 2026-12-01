@@ -24,6 +24,8 @@ public class CallService {
 
     @Transactional
     public CallSession start(String email,UUID peer,boolean video) {
+        if(policy.user(email).getRole()!=com.skillbook.common.Role.TUTOR)
+            throw new org.springframework.security.access.AccessDeniedException("Only teachers can initiate calls");
         var me=policy.user(email).getId();
         // Stable user-lock order serializes simultaneous outgoing/incoming calls across nodes.
         for(var id:java.util.stream.Stream.of(me,peer).sorted().toList()) users.lockById(id).orElseThrow();
