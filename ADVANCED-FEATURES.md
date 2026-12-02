@@ -13,7 +13,9 @@ PostgreSQL/Flyway schema, Stripe and Razorpay integrations remain in place.
   branded login/register pages provide the authentication boundary.
 * Google Identity Services supplies a signed OIDC ID token. The backend validates
   Google signatures, expiry, issuer, audience, authorized party, verified email and
-  a browser nonce. Existing password users explicitly link Google in Account.
+  a browser nonce. New users register without a password; returning users sign in
+  with Google. A verified Google email automatically links an existing active
+  student/tutor account, preserving its role, password and learning records.
   Database unique email/Google subject constraints prevent duplicate accounts.
 * Paid bookings start `PENDING_PAYMENT`, hold the existing unique active-slot lock,
   and expire after 30 minutes (or at lesson start, if sooner). Free/development
@@ -93,9 +95,11 @@ docker compose --profile app up --build
 4. Login and Register load the official Google button. New users choose student or
    tutor. Tutors complete teaching details in the existing tutor setup page;
    students complete their Account details.
-5. Existing password users first log in using their password, then choose Google
-   in Account with the same verified email. Automatic email-based linking is
-   deliberately rejected.
+5. Existing active student/tutor accounts with the same server-verified Google
+   email are linked automatically on first Google sign-in. Subsequent sign-ins
+   use Google's stable subject ID. Existing roles and passwords are preserved.
+   Deactivated accounts and different existing Google identities are rejected.
+   Administrator accounts require authenticated linking through Account.
 
 This is the verified Google Identity Services ID-token flow, not an authorization
 code redirect flow. It does **not** require a Google client secret or callback URL.

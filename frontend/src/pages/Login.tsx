@@ -129,7 +129,7 @@ function Login() {
             onClick={() => setShowRecovery(!showRecovery)}>Forgot password?</button>
         </div>
         {showRecovery && <p id="signin-recovery" className="signin-recovery" role="status">
-          Password reset isn’t available yet. If you linked Google to your account, you can sign in with Google below.
+          Password reset isn’t available yet. If your email belongs to a verified Google account, use Google below to sign in.
         </p>}
 
         <Button type="submit" loading={submitting} className="signin-submit w-full">
@@ -143,6 +143,7 @@ function Login() {
         </select>
       </label>
       <GoogleButton role={googleRole} fullWidth done={() => navigate(destination,{replace:true})}/>
+      <p className="m-0 text-center text-xs text-text-secondary">New or returning? Continue with Google—no SkillBook password needed.</p>
         <p className="signin-signup">
           New to SkillBook?{' '}
           <Link

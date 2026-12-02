@@ -2,6 +2,31 @@
 
 Paths are relative to the repository root. `+` identifies a new file.
 
+## Passwordless Google signup and sign-in
+
+```text
+backend/src/main/java/com/skillbook/auth/GoogleAccountController.java
+backend/src/main/java/com/skillbook/user/UserRepository.java
+backend/src/test/java/com/skillbook/auth/GoogleAccountTest.java
++ backend/src/test/java/com/skillbook/auth/GooglePasswordlessIntegrationTest.java
+frontend/src/pages/Login.tsx
+frontend/src/pages/Register.tsx
+ADVANCED-FEATURES.md
+VERIFICATION.md
+MODIFIED-FILES.md
+```
+
+## Startup checksum correction
+
+```text
+backend/src/main/resources/db/migration/V16__communication_approval.sql
++ backend/src/main/resources/db/migration/V17__distinct_conversation_participants.sql
+README.md
+REQUEST-BASED-COMMUNICATION.md
+VERIFICATION.md
+MODIFIED-FILES.md
+```
+
 ## Request-based communication update — 2026-12-01
 
 The earlier extension manifest follows this section. This update changes:

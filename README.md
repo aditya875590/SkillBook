@@ -59,7 +59,7 @@ See the verification report for tested scenarios and remaining integration check
 | Layer | Technology |
 | --- | --- |
 | Backend | Java 21, Spring Boot 3.3.5, Maven |
-| Data | PostgreSQL, Spring Data JPA/Hibernate, Flyway V1–V16 |
+| Data | PostgreSQL, Spring Data JPA/Hibernate, Flyway V1–V17 |
 | Security | Spring Security, BCrypt, JWT |
 | Frontend | React 18, TypeScript, React Router 7, Vite 7, Tailwind |
 | Testing | JUnit, Mockito, MockMvc, H2, PostgreSQL Testcontainers, Playwright, JaCoCo |

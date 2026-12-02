@@ -1,7 +1,7 @@
 CREATE TABLE conversations (
  id UUID PRIMARY KEY, created_at TIMESTAMP NOT NULL, updated_at TIMESTAMP NOT NULL,
  student_id UUID NOT NULL REFERENCES users(id), tutor_id UUID NOT NULL REFERENCES users(id),
- UNIQUE(student_id,tutor_id), CHECK(student_id<>tutor_id)
+ UNIQUE(student_id,tutor_id)
 );
 CREATE TABLE conversation_requests (
  id UUID PRIMARY KEY, created_at TIMESTAMP NOT NULL, updated_at TIMESTAMP NOT NULL,

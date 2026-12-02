@@ -1,5 +1,29 @@
 # Verification — 2026-12-01
 
+## Passwordless Google signup/sign-in
+
+Targeted Java 21 tests passed: **23 tests, zero failures/errors/skips** across
+`GoogleAccountTest`, `GooglePasswordlessIntegrationTest`, and
+`AdvancedJourneyIntegrationTest`. The frontend production build passed.
+
+New coverage verifies new Google signup, repeat login, authenticated HttpOnly
+browser sessions, automatic verified-email linking of existing student/tutor
+accounts, preserved role/identity/password login, and rejection of unverified
+emails, deactivated accounts, conflicting Google subjects and automatic admin
+linking. Google token decoding is mocked; real Google UI verification remains a
+manual check after restarting the backend. This supersedes the older baseline's
+explicit-link requirement for student/tutor password accounts.
+
+## Startup checksum correction
+
+The user's PostgreSQL startup log reported V16 applied with checksum
+`-555139909`, while the edited local file resolved to `1393256126`.
+The difference was exactly the added `CHECK(student_id<>tutor_id)` constraint.
+V16 was restored to its applied contents, and the constraint moved to
+`V17__distinct_conversation_participants.sql`. The restored checksum was checked
+locally. No database repair, history update, or migration was executed by the
+agent for this correction; runtime verification of V17 is pending.
+
 ## Request-based communication update
 
 Final Java 21 `SKILLBOOK_BROWSER_TEST=1 mvn verify` completed successfully:

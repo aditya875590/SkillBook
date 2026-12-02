@@ -92,7 +92,10 @@ Other attachment formats are not supported.
 * `message_attachments` and `direct_messages.attachment_id`.
 * `PENDING_APPROVAL` to the existing booking status constraint.
 
-No migration has been run against a configured application database.
+`V17__distinct_conversation_participants.sql` adds the participant inequality
+constraint separately. V16 retains the checksum of the version already applied
+to the user's database (`-555139909`); applied migrations must remain immutable.
+V17 execution has not yet been verified against that database.
 
 ## Verification and screenshots
 

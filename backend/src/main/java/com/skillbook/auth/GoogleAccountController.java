@@ -65,10 +65,21 @@ class GoogleAccountController {
         var token=verify(request.credential());
         verifyNonce(token, http);
         if (request.role()==Role.ADMIN) throw new IllegalArgumentException("Choose student or tutor");
-        var email=token.getClaimAsString("email").toLowerCase(Locale.ROOT);
+        var email=token.getClaimAsString("email").strip().toLowerCase(Locale.ROOT);
         var user=users.findByGoogleSubject(token.getSubject()).orElseGet(() -> {
-            if (users.existsByEmail(email)) throw new IllegalStateException("Sign in with your password and connect Google in Account first");
-            if (request.role()==Role.ADMIN) throw new IllegalArgumentException("Choose student or tutor");
+            // Only the server-verified token supplies the email used to link accounts.
+            // Keep existing identity, role, password and related learning records.
+            var existing=users.findByEmailForUpdate(email);
+            if(existing.isPresent()) {
+                var account=existing.get();
+                if(!account.isActive()) throw new BadCredentialsException("Account is deactivated");
+                if(account.getRole()==Role.ADMIN)
+                    throw new BadCredentialsException("Sign in to your administrator account to connect Google");
+                if(account.getGoogleSubject()!=null && !account.getGoogleSubject().equals(token.getSubject()))
+                    throw new BadCredentialsException("A different Google account is already connected");
+                account.setGoogleSubject(token.getSubject());
+                return account;
+            }
             var u=new User(); u.setEmail(email); u.setGoogleSubject(token.getSubject());
             var name=Optional.ofNullable(token.getClaimAsString("name")).filter(s->!s.isBlank()).orElse(email);
             u.setName(name.substring(0,Math.min(100,name.length())));

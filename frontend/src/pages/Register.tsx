@@ -93,6 +93,21 @@ function Register() {
         </Alert>
       )}
 
+      <div className="signin-form">
+        <fieldset className="m-0 space-y-2 border-0 p-0">
+          <legend className="mb-1 block text-sm font-medium text-text">I want to join as</legend>
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Join as">
+            {(['STUDENT', 'TUTOR'] as const).map(r=><button key={r} type="button" aria-pressed={role===r}
+              onClick={()=>setRole(r)}
+              className={`rounded-lg border px-4 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring ${role===r?'border-primary bg-primary text-text-on-primary':'border-border-input bg-surface text-text-secondary hover:bg-surface-input'}`}>
+              {r==='STUDENT'?'Student':'Tutor'}
+            </button>)}
+          </div>
+        </fieldset>
+        <GoogleButton fullWidth role={role} done={() => navigate(destination,{replace:true})}/>
+        <p className="m-0 text-center text-xs text-text-secondary">No password needed with Google. Use the same Google account next time.</p>
+      </div>
+      <div className="signin-divider"><span>or sign up with email</span></div>
       <form onSubmit={handleSubmit} noValidate className="signin-form">
         <Input
           label="Full Name"
@@ -151,30 +166,6 @@ function Register() {
           error={error.confirmPassword}
           required
         />
-
-        <fieldset className="m-0 space-y-2 border-0 p-0">
-          <legend className="mb-1 block text-sm font-medium text-text">
-            I want to join as
-          </legend>
-          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Join as">
-            {(['STUDENT', 'TUTOR'] as const).map((r) => (
-              <button
-                key={r}
-                type="button"
-                aria-pressed={role === r}
-                onClick={() => setRole(r)}
-                className={`rounded-lg border px-4 py-2.5 text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring ${
-                  role === r
-                    ? 'border-primary bg-primary text-text-on-primary'
-                    : 'border-border-input bg-surface text-text-secondary hover:bg-surface-input'
-                }`}
-              >
-                {r === 'STUDENT' ? 'Student' : 'Tutor'}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-        <GoogleButton fullWidth role={role} done={() => navigate(destination,{replace:true})}/>
 
         <Button type="submit" loading={submitting} className="w-full">
           {submitting ? 'Creating account…' : 'Register'}
