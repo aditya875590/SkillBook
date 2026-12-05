@@ -24,7 +24,8 @@ public class AuthService {
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
-        if (request.role() == Role.ADMIN) throw new IllegalArgumentException("Choose a student or tutor account");
+        if (request.role() != null && request.role() != Role.USER)
+            throw new IllegalArgumentException("New accounts start as users. Apply to become a teacher after signing in.");
         String email = request.email().toLowerCase().trim();
 
         if (userRepository.existsByEmail(email)) {
@@ -34,7 +35,7 @@ public class AuthService {
         User user = new User();
         user.setEmail(email);
         user.setName(request.name().trim());
-        user.setRole(request.role());
+        user.setRole(Role.USER);
         user.setPasswordHash(passwordEncoder.encode(request.password()));
 
         User saved = userRepository.save(user);
@@ -58,7 +59,7 @@ public class AuthService {
         if (!user.isActive()) throw new BadCredentialsException("Account is deactivated");
         UserResponse userResponse = new UserResponse(
                 user.getId(), user.getEmail(), user.getName(), user.getRole());
-        String role = user.getRole() == null ? Role.STUDENT.name() : user.getRole().name();
+        String role = user.getRole() == null ? Role.USER.name() : user.getRole().name();
         String token = jwtService.generateToken(user.getEmail(), role);
 
         return new AuthResponse(token, "Bearer", jwtProperties.expirationMs(), userResponse);

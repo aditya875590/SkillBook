@@ -22,7 +22,7 @@ public class MockPaymentController {
         return ApiResponse.ok(Map.of("mode",environment.getMode(),"mockEnabled",environment.isMock()));
     }
     public record Outcome(String outcome) {}
-    @PostMapping("/bookings/{id}/mock-payment") @Transactional @PreAuthorize("hasRole('STUDENT')")
+    @PostMapping("/bookings/{id}/mock-payment") @Transactional @PreAuthorize("hasRole('USER')")
     public ApiResponse<String> simulate(Principal principal, @PathVariable UUID id, @RequestBody Outcome request) {
         if (!environment.isMock()) throw new ResourceNotFoundException("Local simulator is disabled");
         var booking = bookings.findByIdForUpdate(id).orElseThrow();

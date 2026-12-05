@@ -1,32 +1,32 @@
-import { useEffect,useRef,useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect,useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Avatar } from './ui/Avatar'
 import { Button } from './ui/Button'
+import { Modal } from './ui/Modal'
 import api from '../services/api'
 import { apiErrorMessage,getStoredUser } from '../services/auth'
 import { authUrl } from '../services/navigation'
 
 export function RequestModal({tutorId,name,subjects,onClose}:{tutorId:string;name:string;subjects:string[];onClose:()=>void}) {
-  const dialog=useRef<HTMLDialogElement>(null),navigate=useNavigate()
+  const navigate=useNavigate()
+  const location = useLocation()
   const [subject,setSubject]=useState(subjects[0]||''),[reason,setReason]=useState(''),[intro,setIntro]=useState('')
   const [busy,setBusy]=useState(false),[error,setError]=useState('')
   useEffect(()=>{
-    const previous=document.activeElement as HTMLElement
-    dialog.current?.showModal()
     const saved=sessionStorage.getItem(`request:${tutorId}`)
     if(saved){try{const draft=JSON.parse(saved);setSubject(draft.subject);setReason(draft.reason);setIntro(draft.intro)}catch{/* discard invalid draft */}}
-    return()=>previous?.focus()
   },[tutorId])
-  return <dialog ref={dialog} className="request-modal" onCancel={onClose}>
-    <button className="modal-close icon-button" aria-label="Close request" onClick={onClose}>×</button>
+  return <Modal title="Request a conversation" className="request-modal" onClose={onClose}>
     <Avatar userId={tutorId} name={name} size="lg"/>
-    <p className="eyebrow mt-5">A good place to begin</p><h2>Request a conversation</h2>
+    <p className="eyebrow mt-5">A good place to begin</p>
     <p className="text-text-secondary">Introduce yourself to {name}. Messaging opens when your teacher accepts.</p>
     <form className="request-form" onSubmit={async e=>{
       e.preventDefault()
       if(!getStoredUser()){
         sessionStorage.setItem(`request:${tutorId}`,JSON.stringify({subject,reason,intro}))
-        navigate(authUrl(`/tutors/${tutorId}?action=request`));return
+         const params = new URLSearchParams(location.pathname === `/tutors/${tutorId}` ? location.search : '')
+         params.set('action', 'request')
+         navigate(authUrl(`/tutors/${tutorId}?${params}`));return
       }
       setBusy(true);setError('')
       try{await api.post('/requests',{tutorId,subject,reason,introduction:intro});sessionStorage.removeItem(`request:${tutorId}`);navigate(`/inbox?tab=requests&to=${tutorId}&sent=1`)}
@@ -40,5 +40,5 @@ export function RequestModal({tutorId,name,subjects,onClose}:{tutorId:string;nam
       <Button type="submit" loading={busy}>Submit request</Button>
       <p className="text-xs text-text-secondary">Your introduction is only shared as part of this request.</p>
     </form>
-  </dialog>
+  </Modal>
 }

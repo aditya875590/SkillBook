@@ -1,0 +1,58 @@
+.tutor-profile-layout { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr); gap: 32px; align-items: start; }
+.tutor-profile-main { grid-column: 1; grid-row: 1; display: grid; gap: 24px; min-width: 0; }
+.tutor-profile-booking { grid-column: 2; grid-row: 1; position: sticky; top: 24px; }
+.tutor-profile-booking .profile-panel { border-radius: var(--radius-card); overflow: hidden; padding: 0; }
+.profile-booking-copy { padding: 26px; }
+.profile-booking-copy h2 { font-size: 28px; font-weight: 800; margin-block: 10px 20px; line-height: 1.2; }
+.profile-booking-rate { display: flex; align-items: baseline; gap: 8px; }
+.profile-booking-rate strong { font-size: 30px; font-weight: 800; letter-spacing: -.04em; }
+.profile-booking-rate > span { font-size: 12px; color: var(--text-muted); }
+.profile-booking-rate > span:last-child { margin-left: auto; }
+.profile-actions { margin-top: 24px; }
+.profile-actions > .sb-button { width: 100%; }
+.profile-introduction { display: flex; align-items: center; gap: 26px; }
+.profile-portrait { flex-shrink: 0; width: 150px; height: 150px; border-radius: var(--radius-control); font-size: 42px; }
+.profile-introduction h1 { font-size: clamp(30px, 3vw, 44px); font-weight: 800; letter-spacing: -.055em; margin: 10px 0; line-height: 1.1; overflow-wrap: anywhere; }
+.profile-introduction > div { min-width: 0; }
+.profile-introduction > div > p:not(.eyebrow) { font-size: 14px; line-height: 1.6; font-weight: 700; }
+.profile-introduction span { display: block; font-size: 12px; line-height: 1.6; color: var(--text-muted); margin-top: 12px; }
+.profile-about > p { font-size: 15px; line-height: 1.85; }
+.profile-about li { border-radius: var(--radius-control); }
+.profile-availability { scroll-margin-top: 24px; }
+.profile-session-types { display: flex; margin-top: 24px; border-bottom: 1px solid var(--border-default); gap: 24px; }
+.profile-session-types button { padding: 12px 2px; border-bottom: 2px solid transparent; font-size: 14px; font-weight: 750; min-height: 44px; }
+.profile-session-types button[aria-pressed=true] { border-color: var(--brand-ink); }
+.booking-steps { display: flex; flex-wrap: wrap; gap: 10px 18px; list-style: none; padding: 18px 0; font-size: 10px; color: var(--text-muted); }
+.booking-steps [aria-current=step] { color: var(--brand-ink); font-weight: 800; }
+.profile-availability section[aria-label="Review booking"] { scroll-margin-top: 24px; }
+.profile-availability section[aria-label="Review booking"] .flex { flex-wrap: wrap; }
+.profile-availability .calendar-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.profile-availability .calendar-slots button { padding-inline: 12px; }
+.tutor-profile-main > .rounded-xl { margin-top: 0; }
+.tutor-profile-main blockquote { border-bottom: 1px solid var(--border-default); padding-block: 18px; font-size: 14px; line-height: 1.7; }
+@media (max-width: 1000px) {
+  .tutor-profile-layout { grid-template-columns: minmax(0, 1.5fr) minmax(270px, 1fr); gap: 20px; }
+  .profile-portrait { width: 100px; height: 100px; font-size: 32px; }
+  .profile-introduction { gap: 18px; align-items: flex-start; }
+  .profile-introduction h1 { font-size: 30px; }
+  .profile-introduction .eyebrow { font-size: 9px; }
+  .profile-booking-copy { padding: 20px; }
+  .profile-booking-copy h2 { font-size: 26px; }
+  .profile-availability .calendar-days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .tutor-profile-layout { display: flex; flex-direction: column; gap: 24px; }
+  .tutor-profile-main { width: 100%; display: contents; }
+  .profile-introduction { order: 0; width: 100%; }
+  .tutor-profile-booking { position: static; order: 1; width: 100%; }
+  .profile-about { order: 2; width: 100%; }
+  .profile-availability { order: 3; width: 100%; }
+  .tutor-profile-main > .rounded-xl { order: 4; width: 100%; }
+  .profile-introduction { padding: 20px 16px; gap: 16px; }
+  .profile-portrait { width: 86px; height: 86px; }
+  .profile-introduction h1 { font-size: 28px; }
+  .profile-introduction > div > p:not(.eyebrow) { font-size: 12px; }
+  .profile-introduction span { font-size: 11px; }
+  .profile-booking-copy { padding: 24px; }
+  .booking-steps { gap: 10px 12px; font-size: 9px; }
+}

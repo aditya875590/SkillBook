@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { isAxiosError } from 'axios'
 import { AppShell } from '../components/AppShell'
 import { Input } from '../components/ui/Input'
@@ -85,7 +86,7 @@ function TutorSetup() {
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-xl">
+      <div className="settings-page">
         <div className="workspace-head mb-6">
           <p className="eyebrow">Tutor studio / Profile</p>
           <h1 className="m-0 text-2xl font-bold text-text">
@@ -108,7 +109,7 @@ function TutorSetup() {
           </Alert>
         )}
 
-        <form
+        <div className="settings-layout"><form
           onSubmit={handleSubmit}
           className="rounded-xl border border-border bg-surface p-6 shadow-sm"
         >
@@ -165,6 +166,7 @@ function TutorSetup() {
             Save profile
           </Button>
         </form>
+        <aside className="settings-aside sb-panel"><p className="eyebrow">Your tutor studio</p><h2>Make a great first connection.</h2><p>Tell students how you can help, what you enjoy teaching, and what they can expect from a lesson.</p><nav aria-label="Tutor setup shortcuts"><Link to="/account#profile-photo">Add your profile photo</Link><Link to="/account">Add an introduction video</Link><Link to="/tutor/availability">Set your availability</Link><Link to="/inbox?tab=requests">View student requests</Link></nav></aside></div>
       </div>
     </AppShell>
   )

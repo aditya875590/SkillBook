@@ -18,8 +18,8 @@ import {
 import type { Booking, PaymentStatus } from '../types'
 
 const STATUS_CLASSES: Record<Booking['status'], string> = {
-  PENDING_PAYMENT: 'bg-primary/10 text-primary',
-  PENDING_APPROVAL: 'bg-primary/10 text-primary',
+  PENDING_PAYMENT: 'state-pending',
+  PENDING_APPROVAL: 'state-pending',
   CONFIRMED: 'bg-success-bg text-success',
   CANCELLED: 'bg-surface-input text-text-secondary',
   COMPLETED: 'bg-primary/10 text-primary',
@@ -97,7 +97,7 @@ function MyBookingsPage() {
   }, [])
 
   useEffect(() => {
-    if (role !== 'STUDENT' && role !== 'TUTOR') return
+    if (role !== 'USER' && role !== 'TUTOR') return
     load()
     let active=true
     const refresh=()=>{if(document.visibilityState==='visible') listMyBookings()
@@ -147,12 +147,12 @@ function MyBookingsPage() {
     }
   }
 
-  if (!user || (role !== 'STUDENT' && role !== 'TUTOR')) {
+  if (!user || (role !== 'USER' && role !== 'TUTOR')) {
     return (
       <AppShell>
         <div className="mx-auto max-w-xl">
           <Alert type="error">
-            Sign in as a student or tutor to view bookings.
+            Sign in as a user or teacher to view bookings.
           </Alert>
         </div>
       </AppShell>
@@ -161,8 +161,14 @@ function MyBookingsPage() {
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-3xl">
-        <header className="workspace-head"><p className="eyebrow">{role === 'TUTOR' ? 'Tutor studio' : 'Student notebook'}</p><h1>My bookings</h1></header>
+      <div className="bookings-page">
+        <header className="workspace-head"><p className="eyebrow">{role === 'TUTOR' ? 'Your teaching week' : 'Your learning journey'}</p><h1>My bookings</h1><p>{role === 'TUTOR' ? 'A little preparation. A great lesson. Keep your sessions in view.' : 'Make room for progress. Your lessons, requests, and payments, together.'}</p></header>
+        {!loading && !error && <div className="booking-overview" aria-label="Lesson overview">
+          <div><strong>{bookings.filter(b => b.status === 'CONFIRMED' && Date.parse(b.slot.startAt) > Date.now()).length}</strong><span>Upcoming lessons</span></div>
+          <div><strong>{bookings.filter(b => b.status === 'PENDING_APPROVAL').length}</strong><span>Awaiting approval</span></div>
+          <div><strong>{bookings.filter(b => b.status === 'COMPLETED').length}</strong><span>Completed lessons</span></div>
+          <Link className="sb-link-button" to={role === 'TUTOR' ? '/inbox?tab=requests' : '/discover'}>{role === 'TUTOR' ? 'View student requests' : 'Find your next tutor'}</Link>
+        </div>}
         {paymentEnvironment?.mode==='sandbox' && <Alert type="info"><strong>Sandbox Mode — No Real Money Will Be Charged</strong><p>Stripe test card: 4242 4242 4242 4242, any future expiry, any 3-digit CVC. Decline: 4000 0000 0000 0002. Use only test details. <a href="https://docs.stripe.com/testing" target="_blank" rel="noreferrer" className="underline">Official test instructions</a></p></Alert>}
         {params.get('booked') && bookings.some(b => b.id === params.get('booked')) && <Alert type="success">Booking saved! {bookings.find(b => b.id === params.get('booked'))?.status==='PENDING_PAYMENT' ? 'Your time is reserved temporarily. Complete checkout below to confirm your lesson.' : 'Check the current lesson status below.'}</Alert>}
         {params.get('payment') === 'success' && <Alert type="success">Checkout completed. Payment status updates after the payment provider confirms it.</Alert>}
@@ -171,10 +177,10 @@ function MyBookingsPage() {
         <div className="my-4 flex flex-wrap items-end justify-between gap-3">
           <label className="text-sm font-medium">Show lessons
             <select className="ml-2 rounded-lg border border-border bg-surface p-2" value={filter} onChange={e => setFilter(e.target.value as typeof filter)}>
-              <option value="ALL">All lessons</option><option value="PENDING_PAYMENT">Awaiting payment</option><option value="CONFIRMED">Scheduled</option><option value="COMPLETED">Completed</option><option value="CANCELLED">Cancelled</option>
+              <option value="ALL">All lessons</option><option value="PENDING_APPROVAL">Awaiting approval</option><option value="PENDING_PAYMENT">Awaiting payment</option><option value="CONFIRMED">Scheduled</option><option value="COMPLETED">Completed</option><option value="CANCELLED">Cancelled</option>
             </select>
           </label>
-          {role === 'STUDENT' && bookings.some(canPay) && <label className="text-sm font-medium">Payment method
+          {role === 'USER' && bookings.some(canPay) && <label className="text-sm font-medium">Payment method
             <select className="ml-2 rounded-lg border border-border bg-surface p-2" disabled={payingId !== null} value={provider} onChange={e => setProvider(e.target.value as typeof provider)}>
               <option value="STRIPE">Stripe</option><option value="RAZORPAY">Razorpay</option>
             </select>
@@ -194,7 +200,7 @@ function MyBookingsPage() {
         ) : bookings.length === 0 ? (
           <div className="mt-4 rounded-xl border border-border bg-surface p-6 text-center text-sm text-text-secondary shadow-sm">
             {role === 'TUTOR' ? 'Your booked lessons will appear here.' : 'You have no bookings yet. Find a tutor to book a session.'}
-            {role === 'STUDENT' && <Link className="mt-3 block text-primary underline" to="/discover">Find a teacher</Link>}
+            {role === 'USER' && <Link className="mt-3 block text-primary underline" to="/discover">Find a teacher</Link>}
           </div>
         ) : (
           <ul className="mt-4 space-y-4">
@@ -269,7 +275,7 @@ function MyBookingsPage() {
                       onClick={() => setOpenChat(openChat === booking.id ? null : booking.id)}>
                       {openChat === booking.id ? 'Close chat' : 'Chat'}
                     </Button>}
-                    {role === 'STUDENT' && canPay(booking) && booking.payment?.provider!=='MOCK' && (
+                    {role === 'USER' && canPay(booking) && booking.payment?.provider!=='MOCK' && (
                       <Button
                         variant="primary"
                         loading={payingId === booking.id}
@@ -279,7 +285,7 @@ function MyBookingsPage() {
                         Pay with {(booking.payment?.provider || provider) === 'RAZORPAY' ? 'Razorpay' : 'Stripe'}
                       </Button>
                     )}
-                    {role==='STUDENT' && canPay(booking) && paymentEnvironment?.mockEnabled && (!booking.payment || booking.payment.provider==='MOCK') && <details>
+                    {role==='USER' && canPay(booking) && paymentEnvironment?.mockEnabled && (!booking.payment || booking.payment.provider==='MOCK') && <details>
                       <summary>Local mock payment simulator</summary>
                       <p className="text-xs">Development only — no payment provider is contacted.</p>
                       {['success','failed','pending','expired'].map(outcome=><button key={outcome} disabled={payingId!==null} className="m-1 rounded border p-2 text-sm" onClick={async()=>{
@@ -289,9 +295,9 @@ function MyBookingsPage() {
                         finally {setPayingId(null)}
                       }}>Simulate {outcome}</button>)}
                     </details>}
-                    {role === 'STUDENT' && canCancel(booking) && (
+                    {role === 'USER' && canCancel(booking) && (
                       <Button
-                        variant="secondary"
+                        variant="danger"
                         loading={cancellingId === booking.id}
                         onClick={() => handleCancel(booking)}
                       >

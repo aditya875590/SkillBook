@@ -44,14 +44,14 @@ class MockPaymentIntegrationTest {
     @Test void explicitLocalSimulatorPersistsFailurePendingSuccessRefundAndExpiry() throws Exception {
         String email=UUID.randomUUID()+"@example.org";
         var slotId=tx.execute(status->{
-            var student=new User();student.setEmail(email);student.setName("Student");student.setPasswordHash("test");student.setRole(Role.STUDENT);users.save(student);
+            var student=new User();student.setEmail(email);student.setName("User");student.setPasswordHash("test");student.setRole(Role.USER);users.save(student);
             var tutor=new User();tutor.setEmail(UUID.randomUUID()+"@example.org");tutor.setName("Tutor");tutor.setPasswordHash("test");tutor.setRole(Role.TUTOR);users.save(tutor);
             var profile=new TutorProfile();profile.setUser(tutor);profile.setHourlyRate(new BigDecimal("20"));tutors.save(profile);
             var slot=new AvailabilitySlot();slot.setTutor(tutor);slot.setStartAt(OffsetDateTime.now().plusDays(3));slot.setEndAt(slot.getStartAt().plusHours(1));
             slot.setStatus(AvailabilitySlotStatus.AVAILABLE);slot.setSource(AvailabilitySlotSource.ONE_OFF);
             return slots.saveAndFlush(slot).getId();
         });
-        String token=jwt.generateToken(email,"STUDENT");
+        String token=jwt.generateToken(email,"USER");
         UUID id=service.createBooking(email,new BookingCreateRequest(slotId,null)).id();
         approved.booking(id);
         for(String outcome:new String[]{"failed","pending","success"}) {

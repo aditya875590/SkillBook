@@ -35,13 +35,13 @@ class UserEntityTest {
 
     @Test
     void savesUserWithGeneratedUuidAndTimestamps() {
-        User saved = userRepository.saveAndFlush(createUser(Role.STUDENT));
+        User saved = userRepository.saveAndFlush(createUser(Role.USER));
 
         assertThat(saved.getId()).isNotNull();
         assertThat(saved.getCreatedAt()).isNotNull();
         assertThat(saved.getUpdatedAt()).isNotNull();
         assertThat(saved.getEmail()).isEqualTo("student@example.com");
-        assertThat(saved.getRole()).isEqualTo(Role.STUDENT);
+        assertThat(saved.getRole()).isEqualTo(Role.USER);
     }
 
     @Test
@@ -66,7 +66,7 @@ class UserEntityTest {
 
     @Test
     void cascadesStudentProfileOnUserDelete() {
-        User user = createUser(Role.STUDENT);
+        User user = createUser(Role.USER);
         StudentProfile profile = new StudentProfile();
         profile.setEducationLevel("High School");
         user.addStudentProfile(profile);

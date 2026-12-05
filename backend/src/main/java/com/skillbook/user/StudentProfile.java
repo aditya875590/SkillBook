@@ -13,7 +13,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 @Entity
-@Table(name = "student_profiles", uniqueConstraints = @UniqueConstraint(name = "uk_student_profiles_user", columnNames = "user_id"))
+@Table(name = "user_profiles", uniqueConstraints = @UniqueConstraint(name = "uk_student_profiles_user", columnNames = "user_id"))
 @Getter
 @Setter
 public class StudentProfile extends BaseEntity {

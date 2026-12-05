@@ -33,11 +33,11 @@ export default function Account() {
   const [detailsSuccess,setDetailsSuccess]=useState('')
   const [saving,setSaving]=useState(false)
   const [favourites,setFavourites]=useState<{tutorId:string;name:string}[]>([])
-  useEffect(()=>{if(role==='STUDENT')api.get('/favourites').then(({data})=>setFavourites(data.data)).catch(()=>setStatus('Could not load favourites.'))},[role])
+  useEffect(()=>{if(role==='USER')api.get('/favourites').then(({data})=>setFavourites(data.data)).catch(()=>setStatus('Could not load favourites.'))},[role])
   useEffect(()=>{if(role==='TUTOR') fetchOwnProfile().then(p=>setVideo(p?.introVideo??'')).catch(()=>setStatus('Could not load the tutor profile.'))},[role])
   if(!user)return <Navigate to="/login" replace/>
-  return <AppShell photoVersion={version}><div className="mx-auto max-w-xl"><header className="workspace-head"><p className="eyebrow">Personal settings</p><h1>My account</h1></header>
-    <div className="my-4 space-y-5 rounded-xl border border-border bg-surface p-6">
+  return <AppShell photoVersion={version}><div className="account-page"><header className="workspace-head"><p className="eyebrow">A space that’s yours</p><h1>My account</h1><p>Your profile, your preferences, and the people you learn with.</p></header>
+    <div className="settings-layout"><div className="account-sections space-y-7 rounded-xl border border-border bg-surface p-7">
       <form className="space-y-4" onSubmit={async event=>{
         event.preventDefault();setSaving(true);setDetailsError('');setDetailsSuccess('')
         try {
@@ -57,8 +57,8 @@ export default function Account() {
         {detailsSuccess && <p role="status">{detailsSuccess}</p>}
       </form>
       {role==='TUTOR' && <Link to="/tutor/setup" className="block text-primary underline">Edit teaching profile, subjects, and hourly rate ↗</Link>}
-      {role==='STUDENT' && <><StudentDetails/><SkillMatches/></>}
-      {role==='STUDENT' && <section><h2 className="font-semibold">Favourite tutors</h2>
+      {role==='USER' && <><Link className="sb-link-button" to="/become-teacher">Become a teacher</Link><StudentDetails/><SkillMatches/></>}
+      {role==='USER' && <section id="saved-tutors" className="scroll-mt-6"><h2 className="font-semibold">Saved tutors</h2>
         {favourites.length ? favourites.map(f=><Link className="block py-2 text-primary underline" key={f.tutorId} to={`/tutors/${f.tutorId}`}>{f.name}</Link>) : <p className="text-sm">Save tutors from their profiles to find them here.</p>}
       </section>}
       <section id="profile-photo" className="scroll-mt-24 space-y-3" aria-labelledby="profile-photo-heading">
@@ -81,5 +81,5 @@ export default function Account() {
       }}><Input label="Tutor introduction video URL" value={video} type="url" onChange={e=>setVideo(e.target.value)} hint="Use a public YouTube or HTTPS video link. Leave blank to remove."/><Button className="mt-3" type="submit" disabled={busy}>Save video</Button></form>}
       <GoogleButton link done={()=>setStatus('Google account connected.')}/>
       <p aria-live="polite">{status}</p>
-    </div></div></AppShell>
+    </div><aside className="settings-aside sb-panel"><Avatar name={user.name} userId={user.id} version={version} size="lg"/><h2>{user.name}</h2><p>{user.role.toLowerCase()} account</p><nav aria-label="Account shortcuts"><a href="#profile-photo">Update your photo</a>{role === 'USER' && <><a href="#saved-tutors">Your saved tutors</a><Link to="/discover">Find your next tutor</Link></>}{role === 'TUTOR' && <><Link to="/tutor/setup">Teaching profile</Link><Link to="/tutor/availability">Manage availability</Link></>}<Link to={role === 'ADMIN' ? '/admin/accounts' : '/bookings'}>{role === 'ADMIN' ? 'Manage accounts' : 'View your lessons'}</Link><Link to="/#faq">Help & FAQs</Link></nav></aside></div></div></AppShell>
 }

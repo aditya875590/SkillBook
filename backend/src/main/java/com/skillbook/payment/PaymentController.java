@@ -23,13 +23,13 @@ public class PaymentController {
     private final RazorpayService razorpayService;
 
     @PostMapping("/bookings/{bookingId}/razorpay/order")
-    @PreAuthorize("hasRole('STUDENT')")
+    @PreAuthorize("hasRole('USER')")
     public ApiResponse<RazorpayService.Order> razorpayOrder(Authentication authentication, @PathVariable UUID bookingId) {
         return ApiResponse.ok(razorpayService.checkout(authentication.getName(), bookingId));
     }
 
     @PostMapping("/bookings/{bookingId}/razorpay/verify")
-    @PreAuthorize("hasRole('STUDENT')")
+    @PreAuthorize("hasRole('USER')")
     public ApiResponse<Void> razorpayVerify(Authentication authentication, @PathVariable UUID bookingId,
                                           @RequestBody RazorpayService.Verification verification) {
         razorpayService.verify(authentication.getName(), bookingId, verification);
@@ -43,7 +43,7 @@ public class PaymentController {
     }
 
     @PostMapping("/bookings/{bookingId}/checkout")
-    @PreAuthorize("hasRole('STUDENT')")
+    @PreAuthorize("hasRole('USER')")
     public ResponseEntity<ApiResponse<CheckoutResponse>> createCheckout(
             Authentication authentication,
             @PathVariable UUID bookingId) {

@@ -1,0 +1,27 @@
+@font-face {
+  font-family: "Manrope";
+  src: url("/fonts/manrope-latin-variable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --brand-pink: #ff75a8;
+  --brand-pink-hover: #ff97bd;
+  --brand-turquoise: #36ceb8;
+  --brand-ink: #121117;
+  --brand-yellow: #ffdb35;
+  --brand-blue: #287fff;
+  --surface-white: #fff;
+  --surface-subtle: #f8f8fa;
+  --text-muted: #525260;
+  --border-default: #dadae3;
+  --radius-control: 4px;
+  --radius-card: 8px;
+  --control-height: 48px;
+  --page-gutter: clamp(16px, 2.2vw, 32px);
+  --content-width: 1280px;
+  --font-family: "Manrope", Arial, sans-serif;
+}

@@ -9,7 +9,7 @@ interface User {
   id: string
   email: string
   name: string
-  role: 'STUDENT' | 'TUTOR' | 'ADMIN'
+  role: 'USER' | 'TUTOR' | 'ADMIN'
 }
 
 interface AuthResponse {
@@ -50,6 +50,7 @@ interface TutorSearchParams {
   skill?: string
   minRate?: number
   maxRate?: number
+  minRating?: number
   sort?: string
   page?: number
   size?: number

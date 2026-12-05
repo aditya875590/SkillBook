@@ -14,7 +14,7 @@ import java.io.*;
 import java.security.Principal;
 import java.util.*;
 
-@RestController @RequiredArgsConstructor @PreAuthorize("hasAnyRole('STUDENT','TUTOR')")
+@RestController @RequiredArgsConstructor @PreAuthorize("hasAnyRole('USER','TUTOR')")
 class AttachmentController {
     private final MessageAttachmentRepository attachments;
     private final DirectRepository messages;

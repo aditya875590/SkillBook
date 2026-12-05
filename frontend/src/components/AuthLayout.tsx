@@ -1,12 +1,14 @@
 import type { ReactNode } from 'react'
 import { Brand } from './Brand'
+import { AppNavbar } from './AppNavbar'
 
 export function AuthLayout({ children, variant = 'signin' }: { children: ReactNode; variant?: 'signin' | 'register' }) {
-    return <div className="signin-page">
+    return <div className="auth-layout"><AppNavbar /><div className="signin-page">
       <main className="signin-card">
         <aside className="signin-art" aria-label="A little curiosity. A whole new chapter.">
+          <img className="auth-photo" src="/images/home/learner.webp" alt="A smiling learner at her laptop" width="740" height="666" />
           <div className="signin-art-frame">
-            <p className="signin-art-label"><span aria-hidden="true">✳</span> THE SKILLBOOK NOTEBOOK</p>
+            <p className="signin-art-label">LEARNING, MADE PERSONAL</p>
             <div className="signin-art-copy">
               <p className="signin-kicker">KEEP TURNING THE PAGE</p>
               <h2>A little curiosity. <br />A whole new <br /><em>chapter.</em></h2>
@@ -21,6 +23,6 @@ export function AuthLayout({ children, variant = 'signin' }: { children: ReactNo
           <p className="signin-footer">A little learning. A world of possibility.</p>
         </section>
       </main>
-    </div>
+    </div></div>
 }
 export default AuthLayout

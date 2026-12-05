@@ -9,7 +9,7 @@ import java.security.Principal;
 import java.util.*;
 
 @RestController @RequestMapping("/requests") @RequiredArgsConstructor
-@PreAuthorize("hasAnyRole('STUDENT','TUTOR')")
+@PreAuthorize("hasAnyRole('USER','TUTOR')")
 public class RequestController {
     private final RequestService service;
     record Draft(@NotNull UUID tutorId,@NotBlank @Size(max=120) String subject,

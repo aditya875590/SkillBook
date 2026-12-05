@@ -17,7 +17,7 @@ public class TutorMatchController {
     public record Match(UUID id, String name, int matched, int wanted) {}
 
     @GetMapping("/students/matches")
-    @PreAuthorize("hasRole('STUDENT')")
+    @PreAuthorize("hasRole('USER')")
     public ApiResponse<List<Match>> matches(Principal principal) {
         return ApiResponse.ok(db.sql("""
             select t.id, t.name, count(*) matched,

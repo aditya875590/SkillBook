@@ -15,7 +15,7 @@ class GoogleAccountTest {
     final JwtDecoder decoder=mock(JwtDecoder.class);
     final UserRepository users=mock(UserRepository.class);
     final GoogleAccountController google=new GoogleAccountController("web-id",users,mock(AuthService.class),mock(PasswordEncoder.class),decoder,new BrowserSession());
-    final GoogleAccountController.Credential credential=new GoogleAccountController.Credential("signed",Role.STUDENT);
+    final GoogleAccountController.Credential credential=new GoogleAccountController.Credential("signed",Role.USER);
     void signed(String audience,boolean verified) {
         when(decoder.decode("signed")).thenReturn(Jwt.withTokenValue("signed").header("alg","RS256")
                 .issuer("https://accounts.google.com").subject("123").audience(List.of(audience))
@@ -25,7 +25,7 @@ class GoogleAccountTest {
     @Test void wrongAudienceIsRejected(){signed("other-client",true);assertThrows(BadCredentialsException.class,()->google.signIn(credential,null,null));verifyNoInteractions(users);}
     @Test void unverifiedEmailIsRejected(){signed("web-id",false);assertThrows(BadCredentialsException.class,()->google.signIn(credential,null,null));verifyNoInteractions(users);}
     @Test void differentGoogleIdentityCannotReplaceExistingLink(){signed("web-id",true);
-        var existing=new User();existing.setGoogleSubject("another-subject");existing.setRole(Role.STUDENT);
+        var existing=new User();existing.setGoogleSubject("another-subject");existing.setRole(Role.USER);
         when(users.findByEmailForUpdate("someone@example.org")).thenReturn(java.util.Optional.of(existing));
         var request=new org.springframework.mock.web.MockHttpServletRequest();
         request.setCookies(new jakarta.servlet.http.Cookie("skillbook_google_nonce","test-nonce"));

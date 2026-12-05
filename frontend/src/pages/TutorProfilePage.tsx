@@ -14,6 +14,11 @@ import api from '../services/api'
 import { authUrl } from '../services/navigation'
 import { RequestModal } from '../components/RequestModal'
 import { listRequests } from '../services/requests'
+import { AvailabilityCalendar } from '../components/tutors/AvailabilityCalendar'
+import { TutorVideo } from '../components/tutors/TutorVideo'
+import { discoveryReturn, formatINR } from '../services/discovery'
+import '../styles/discovery.css'
+import '../styles/profile.css'
 
 function TutorProfilePage() {
   const params = useParams<{ userId: string }>()
@@ -25,7 +30,6 @@ function TutorProfilePage() {
   const [profile, setProfile] = useState<TutorProfile | null>(null)
   const [slots, setSlots] = useState<AvailabilitySlot[]>([])
   const [loading, setLoading] = useState(true)
-  const [loadingSlots, setLoadingSlots] = useState(false)
   const [slotsError, setSlotsError] = useState(false)
   const [bookingSlotId, setBookingSlotId] = useState<string | null>(null)
   const [error, setError] = useState('')
@@ -37,10 +41,10 @@ function TutorProfilePage() {
   const [sandbox,setSandbox] = useState(false)
   const [requestOpen,setRequestOpen]=useState(query.get('action')==='request')
   const [consultation,setConsultation]=useState(query.get('action')==='consultation')
-  const [subject,setSubject]=useState(''),[video,setVideo]=useState(true),[day,setDay]=useState('')
+  const [subject,setSubject]=useState(query.get('subject') || ''),[video,setVideo]=useState(true)
   const [communication,setCommunication]=useState<'none'|'pending'|'approved'>('none')
   useEffect(() => {
-    if (user?.role === 'STUDENT') api.get('/bookings/settings')
+    if (user?.role === 'USER') api.get('/bookings/settings')
       .then(({data}) => {setPaymentsEnabled(data.data.paymentsEnabled);setSandbox(data.data.sandbox)})
       .catch(() => setPaymentsEnabled(null))
   }, [user?.role])
@@ -53,15 +57,21 @@ function TutorProfilePage() {
     }
     setLoading(true)
     setError('')
+    setSelectedSlot(null)
+    setCommunication('none')
+    setSaved(false)
+    setBookingError('')
+    let active = true
     fetchTutorProfile(userId)
-      .then(setProfile)
+      .then(data => { if (active) setProfile(data) })
       .catch((err) => {
-        setError(err instanceof Error ? err.message : 'Failed to load tutor profile')
+        if (active) setError(err instanceof Error ? err.message : 'Failed to load tutor profile')
       })
-      .finally(() => setLoading(false))
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
   }, [userId])
 
-  const isStudentViewer = user?.role === 'STUDENT'
+  const isStudentViewer = user?.role === 'USER'
   useEffect(()=>{
     if(!isStudentViewer||!userId)return
     let active=true
@@ -79,21 +89,26 @@ function TutorProfilePage() {
   },[isStudentViewer,userId,query,setQuery])
   useEffect(() => {
     const id = query.get('slot')
-    if (isStudentViewer && id) setSelectedSlot(slots.find(s => s.id === id && s.status === 'AVAILABLE') ?? null)
+    if (isStudentViewer && id) setSelectedSlot(slots.find(s => s.id === id && s.status === 'AVAILABLE' && Date.parse(s.startAt) > Date.now()) ?? null)
   }, [query, slots, isStudentViewer])
 
   useEffect(() => {
-    if (!userId) return
+    if (!userId || !query.get('slot')) return
+    let active = true
     setSlotsError(false)
-    setLoadingSlots(true)
     const from = new Date().toISOString()
-    const to = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
+    const to = new Date(Date.now() + 99 * 24 * 60 * 60 * 1000).toISOString()
     fetchAvailability(userId, from, to)
-      .then(setSlots)
-      .catch(() => { setSlots([]); setSlotsError(true) })
-      .finally(() => setLoadingSlots(false))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, isStudentViewer])
+      .then(data => {
+        if (!active) return
+        setSlots(data)
+        if (!data.some(slot => slot.id === query.get('slot') && slot.status === 'AVAILABLE' && Date.parse(slot.startAt) > Date.now())) {
+          setSlotsError(true)
+        }
+      })
+      .catch(() => { if (active) { setSlots([]); setSlotsError(true) } })
+    return () => { active = false }
+  }, [userId, isStudentViewer, query])
 
   const handleBook = async (slot: AvailabilitySlot) => {
     setBookingSlotId(slot.id)
@@ -112,7 +127,7 @@ function TutorProfilePage() {
   return (
     <AppShell>
       <Link
-        to="/discover"
+        to={discoveryReturn(query.get('from'))}
         className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-2 hover:underline"
       >
         ← Back to all tutors
@@ -125,41 +140,35 @@ function TutorProfilePage() {
       ) : error ? (
         <Alert type="error" onDismiss={() => setError('')}>{error}</Alert>
       ) : profile ? (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <div className="lg:col-span-1">
-            <div className="profile-panel rounded-xl border border-border bg-surface p-6 shadow-sm">
-              <p className="eyebrow mb-5 text-center">Tutor notebook</p>
-              <div className="flex flex-col items-center text-center">
-                <Avatar name={profile.name} userId={userId} size="lg" />
-                <h1 className="mt-4 text-xl font-bold text-text">{profile.name}</h1>
-                <p className="text-sm text-text-secondary">
-                  {profile.experienceYears} yr{profile.experienceYears === 1 ? '' : 's'} experience
-                </p>
-                <div className="mt-3 flex items-center gap-3">
-                  <span className="rounded-full bg-surface-input px-3 py-1 text-sm font-semibold text-text">
-                    ★ {profile.rating.toFixed(1)}
-                  </span>
-                </div>
-              <p className="mt-4 text-2xl font-bold text-primary">
-                ₹{profile.hourlyRate}<span className="text-sm font-normal text-text-secondary"> /hr</span>
-              </p>
+        <div className="tutor-profile-layout">
+          <aside className="tutor-profile-booking">
+            <div className="profile-panel">
+              <TutorVideo id={profile.userId} name={profile.name} url={profile.introVideo} />
+              <div className="profile-booking-copy">
+                <p className="eyebrow">Your next step starts here</p>
+                <h2>Learn with {profile.name.split(' ')[0]}.</h2>
+                <div className="profile-booking-rate"><strong>{profile.hourlyRate == null ? 'Rate not set' : formatINR(profile.hourlyRate)}</strong><span>per hour</span><span>{profile.rating > 0 ? `★ ${profile.rating.toFixed(1)}` : 'No rating yet'}</span></div>
                 {(!user||isStudentViewer)&&<div className="profile-actions">
-                  <button className="action" onClick={()=>{setConsultation(false);document.getElementById('availability')?.scrollIntoView({behavior:'smooth'})}}>Book a Lesson ↗</button>
-                  <button className="action-secondary" onClick={()=>{setConsultation(true);document.getElementById('availability')?.scrollIntoView({behavior:'smooth'})}}>Schedule a Consultation</button>
+                  <Button onClick={()=>{setConsultation(false);document.getElementById('availability')?.scrollIntoView()}}>Book a Lesson</Button>
+                  <Button variant="secondary" onClick={()=>{setConsultation(true);document.getElementById('availability')?.scrollIntoView()}}>Schedule a Consultation</Button>
                   <button className="text-sm font-semibold text-primary" onClick={()=>communication==='none'?setRequestOpen(true):navigate(`/inbox?to=${userId}${communication==='pending'?'&tab=requests':''}`)}>{communication==='approved'?'Open conversation':communication==='pending'?'View pending request':'Request a Conversation'}</button>
                 </div>}
                 {(!user || isStudentViewer) && <button className="mt-3 text-sm underline" onClick={async()=>{
-                  if(!user){navigate(authUrl(`/tutors/${userId}?action=favourite`));return}
+                  if(!user){const next = new URLSearchParams(query); next.set('action', 'favourite'); navigate(authUrl(`/tutors/${userId}?${next}`));return}
                   try{if(saved)await api.delete(`/favourites/${userId}`);else await api.put(`/favourites/${userId}`);setSaved(!saved)}
                   catch{setBookingError('Could not update favourites.')}
                 }}>{saved?'Remove from favourites':'Save to favourites'}</button>}
               </div>
             </div>
-          </div>
+          </aside>
 
-          <div className="lg:col-span-2">
-            <div className="rounded-xl border border-border bg-surface p-6 shadow-sm">
-              <h2 className="m-0 text-lg font-semibold text-text">About</h2>
+          <div className="tutor-profile-main">
+            <section className="sb-panel profile-introduction">
+              <Avatar name={profile.name} userId={userId} className="profile-portrait" />
+              <div><p className="eyebrow">Your learning partner</p><h1>{profile.name}</h1><p>{profile.skills?.map(skill => skill.name).join(' · ') || 'One-to-one tutoring'}</p><span>{profile.experienceYears ?? 0} years of teaching experience · {profile.rating > 0 ? `${profile.rating.toFixed(1)} average rating` : 'No rating yet'}</span></div>
+            </section>
+            <div className="sb-panel profile-about">
+              <h2 className="m-0 text-xl font-bold text-text">About me</h2>
               {profile.bio ? (
                 <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-text-secondary">{profile.bio}</p>
               ) : (
@@ -179,38 +188,23 @@ function TutorProfilePage() {
                 <p className="mt-3 text-sm text-text-secondary/70">No subjects listed yet.</p>
               )}
 
-              {(!user || isStudentViewer) && (
-                <>
-                  <h2 id="availability" className="mt-8 text-lg font-semibold text-text">{consultation?'Schedule an introductory consultation':'Book a lesson'}</h2>
-                  <p className="mt-1 text-sm text-text-secondary">Choose an available time. Your teacher approves before checkout. {paymentsEnabled === false && 'No payment is required during development.'} Times shown in {Intl.DateTimeFormat().resolvedOptions().timeZone}.</p>
-                  <label className="mt-4 block text-sm">Filter by date <input className="rounded-lg border border-border bg-surface p-2" aria-label="Availability date" type="date" min={new Date().toLocaleDateString('en-CA')} value={day} onChange={e=>setDay(e.target.value)}/></label>
+            </div>
+            <section className="sb-panel profile-availability" id="availability">
+                  <p className="eyebrow">Make time for your goals</p>
+                  <h2 className="mt-2 text-2xl font-bold text-text">{consultation?'Schedule an introductory consultation':'Book a lesson'}</h2>
+                  <p className="mt-3 text-sm text-text-secondary">Choose an available time. Your teacher approves before checkout. {paymentsEnabled === false && 'No payment is required during development.'}</p>
+                  {(!user || isStudentViewer) && <div className="profile-session-types" role="group" aria-label="Session type"><button aria-pressed={!consultation} onClick={() => setConsultation(false)}>Lesson</button><button aria-pressed={consultation} onClick={() => setConsultation(true)}>Consultation</button></div>}
+                  <ol className="booking-steps" aria-label="Booking steps"><li aria-current={!selectedSlot ? 'step' : undefined}>1. Choose a time</li><li aria-current={selectedSlot ? 'step' : undefined}>2. Review request</li><li>3. Tutor approval</li><li>4. Payment, if required</li></ol>
                   {success && <Alert type="success">{success}</Alert>}
                   {bookingError && <Alert type="error">{bookingError}</Alert>}
-                   {slotsError && <p>We couldn't load availability. You can still request a conversation.</p>}
-                  {loadingSlots ? (
-                    <div className="flex justify-center py-10 text-text-secondary"><Spinner /></div>
-                  ) : slots.filter((s) => s.status === 'AVAILABLE').length === 0 ? (
-                    <p className="mt-3 text-sm text-text-secondary/70">No upcoming availability right now.</p>
-                  ) : (
-                    <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      {slots.filter((s) => s.status === 'AVAILABLE'&&(!day||new Date(s.startAt).toLocaleDateString('en-CA')===day)).map((slot) => (
-                        <li key={slot.id} className="flex items-center justify-between gap-3 rounded-lg border border-border-input bg-surface-input px-4 py-3">
-                          <div>
-                            <p className="text-sm font-semibold text-text">
-                              {new Date(slot.startAt).toLocaleDateString([], {weekday:'short',month:'short',day:'numeric'})}
-                            </p>
-                            <p className="text-sm text-text-secondary">
-                              {new Date(slot.startAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}
-                              {' – '}
-                              {new Date(slot.endAt).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}
-                            </p>
-                          </div>
-                          <Button disabled={bookingSlotId !== null} onClick={() => user ? setSelectedSlot(slot) : navigate(authUrl(`/tutors/${userId}?slot=${slot.id}${consultation?'&action=consultation':''}`))}>{user ? 'Select time' : 'Sign in to book'}</Button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {selectedSlot && <section className="mt-5 rounded-xl border border-primary bg-primary/5 p-5" aria-label="Review booking">
+                  {slotsError && <p role="alert">We couldn’t restore your selected time. Please choose a time below.</p>}
+                  <AvailabilityCalendar tutorId={profile.userId} onSelect={slot => { if (!user || isStudentViewer) setSelectedSlot(slot) }} selectedId={selectedSlot?.id} />
+                  {selectedSlot && !user && <div className="schedule-summary"><p>{new Date(selectedSlot.startAt).toLocaleString()}</p><Button onClick={() => {
+                    const next = new URLSearchParams(query); next.set('slot', selectedSlot.id)
+                    if (consultation) next.set('action', 'consultation'); else next.delete('action')
+                    navigate(authUrl(`/tutors/${userId}?${next}#availability`))
+                  }}>Sign in to book</Button></div>}
+                  {selectedSlot && isStudentViewer && <section className="mt-5 rounded-xl border border-border bg-surface-secondary p-5" aria-label="Review booking">
                     {sandbox && paymentsEnabled && <p className="mb-3 text-sm font-semibold">Sandbox Mode — No Real Money Will Be Charged</p>}
                     <p className="eyebrow">{consultation?'Your introduction':'Your next lesson'}</p>
                     <h3 className="mt-2 font-semibold">Request a session with {profile.name}</h3>
@@ -228,10 +222,8 @@ function TutorProfilePage() {
                       <Button variant="secondary" disabled={bookingSlotId !== null} onClick={() => setSelectedSlot(null)}>Back</Button>
                     </div>
                   </section>}
-                </>
-              )}
-            </div>
-            {userId && <TutorExtras id={userId} video={profile.introVideo} />}
+            </section>
+            {userId && <TutorExtras id={userId} />}
           </div>
         </div>
       ) : null}

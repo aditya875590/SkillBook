@@ -5,6 +5,8 @@ interface AvatarProps {
   version?: number
   name: string
   size?: 'sm' | 'md' | 'lg'
+  className?: string
+  src?: string
 }
 
 const sizeClasses = {
@@ -13,8 +15,8 @@ const sizeClasses = {
   lg: 'h-20 w-20 text-2xl',
 }
 
-function Avatar({ name, size = 'md', userId, version=0 }: AvatarProps) {
-  const src = userId ? api.getUri({url:`/people/${userId}/photo`,params:{v:version}}) : ''
+function Avatar({ name, size = 'md', userId, version=0, className = '', src: photoUrl }: AvatarProps) {
+  const src = photoUrl || (userId ? api.getUri({url:`/people/${userId}/photo`,params:{v:version}}) : '')
   const [failed,setFailed] = useState('')
   const initials = name
     .split(' ')
@@ -25,12 +27,12 @@ function Avatar({ name, size = 'md', userId, version=0 }: AvatarProps) {
     .toUpperCase()
 
   if (src && failed !== src) return <img src={src} alt={name} loading="lazy" onError={() => setFailed(src)}
-    className={`shrink-0 rounded-full object-cover ${sizeClasses[size]}`} />
+    className={`sb-avatar shrink-0 rounded-full object-cover ${sizeClasses[size]} ${className}`} />
   return (
     <div
       role="img"
       aria-label={name}
-      className={`flex shrink-0 items-center justify-center rounded-full bg-primary font-bold text-text-on-primary ${sizeClasses[size]}`}
+      className={`sb-avatar flex shrink-0 items-center justify-center rounded-full bg-primary font-bold text-text-on-primary ${sizeClasses[size]} ${className}`}
     >
       {initials}
     </div>

@@ -17,7 +17,7 @@ import java.time.ZoneOffset;
 import java.util.*;
 
 @RestController @RequestMapping("/inbox") @RequiredArgsConstructor
-@PreAuthorize("hasAnyRole('STUDENT','TUTOR')")
+@PreAuthorize("hasAnyRole('USER','TUTOR')")
 public class DirectController {
     private final DirectRepository messages;
     private final InteractionPolicy policy;

@@ -45,7 +45,7 @@ class PostgresConcurrencyTest {
     @Test void migrationsValidateAndTwoStudentsCannotReserveOneSlot() throws Exception {
         flyway.validate();
         var slotId=tx.execute(status -> {
-            var tutor=user("tutor",Role.TUTOR);user("one",Role.STUDENT);user("two",Role.STUDENT);
+            var tutor=user("tutor",Role.TUTOR);user("one",Role.USER);user("two",Role.USER);
             var profile=new TutorProfile();profile.setUser(tutor);profile.setHourlyRate(new BigDecimal("50"));tutors.save(profile);
             var slot=new AvailabilitySlot();slot.setTutor(tutor);slot.setStartAt(OffsetDateTime.now().plusDays(2));
             slot.setEndAt(slot.getStartAt().plusHours(1));slot.setStatus(AvailabilitySlotStatus.AVAILABLE);slot.setSource(AvailabilitySlotSource.ONE_OFF);

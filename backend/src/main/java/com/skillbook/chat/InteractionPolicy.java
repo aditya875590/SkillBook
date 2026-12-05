@@ -22,7 +22,7 @@ public class InteractionPolicy {
     }
     public void history(UUID me,UUID peer) {
         var sender=users.findById(me).orElseThrow();
-        var student=sender.getRole()==Role.STUDENT?me:peer;
+        var student=sender.getRole()==Role.USER?me:peer;
         var tutor=sender.getRole()==Role.TUTOR?me:peer;
         if(!conversations.existsByStudentIdAndTutorId(student,tutor))
             throw new org.springframework.security.access.AccessDeniedException("Teacher approval is required");

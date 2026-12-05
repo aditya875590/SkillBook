@@ -13,7 +13,6 @@ export interface RegisterPayload {
   name: string
   email: string
   password: string
-  role: 'STUDENT' | 'TUTOR'
 }
 
 export interface LoginPayload {
@@ -30,7 +29,9 @@ export function getStoredUser(): User | null {
   const raw = localStorage.getItem(USER_KEY)
   if (!raw) return null
   try {
-    return JSON.parse(raw) as User
+    const user = JSON.parse(raw)
+    if (user.role === 'STUDENT') user.role = 'USER'
+    return user as User
   } catch {
     localStorage.removeItem(USER_KEY)
     return null
@@ -77,7 +78,7 @@ export async function login(payload: LoginPayload): Promise<User> {
   return authRequest(() => api.post('/auth/login', payload))
 }
 
-export function googleLogin(credential: string, role: 'STUDENT' | 'TUTOR') {
+export function googleLogin(credential: string, role: 'USER') {
   return authRequest(() => api.post('/auth/google', { credential, role }))
 }
 
@@ -87,6 +88,7 @@ export async function fetchMe(): Promise<User> {
     if (!data.success || !data.data) {
       throw new Error(data.error ?? 'Session expired')
     }
+    localStorage.setItem(USER_KEY, JSON.stringify(data.data))
     return data.data
   } catch (error) {
     throw new Error(apiErrorMessage(error, 'Session expired'))

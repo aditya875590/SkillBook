@@ -64,7 +64,8 @@ class GoogleAccountController {
     public ApiResponse<AuthResponse> signIn(@Valid @RequestBody Credential request,jakarta.servlet.http.HttpServletRequest http,jakarta.servlet.http.HttpServletResponse output) {
         var token=verify(request.credential());
         verifyNonce(token, http);
-        if (request.role()==Role.ADMIN) throw new IllegalArgumentException("Choose student or tutor");
+        if (request.role()!=null && request.role()!=Role.USER)
+            throw new IllegalArgumentException("New accounts start as users. Apply to become a teacher after signing in.");
         var email=token.getClaimAsString("email").strip().toLowerCase(Locale.ROOT);
         var user=users.findByGoogleSubject(token.getSubject()).orElseGet(() -> {
             // Only the server-verified token supplies the email used to link accounts.
@@ -83,7 +84,7 @@ class GoogleAccountController {
             var u=new User(); u.setEmail(email); u.setGoogleSubject(token.getSubject());
             var name=Optional.ofNullable(token.getClaimAsString("name")).filter(s->!s.isBlank()).orElse(email);
             u.setName(name.substring(0,Math.min(100,name.length())));
-            u.setRole(request.role()==Role.TUTOR ? Role.TUTOR : Role.STUDENT);
+            u.setRole(Role.USER);
             u.setPasswordHash(passwords.encode(UUID.randomUUID().toString()));
             return users.save(u);
         });

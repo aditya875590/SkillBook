@@ -27,7 +27,7 @@ function Input({ label, error, hint, id, className = '', ...props }: InputProps)
       </label>
       <input
         id={inputId}
-        className={`w-full rounded-lg border px-3 py-2 text-sm transition-colors duration-150 bg-surface-input placeholder:text-text-secondary/70 focus:outline-none focus:ring-2 focus:ring-primary-ring ${
+        className={`sb-input w-full border px-3 py-2 text-sm bg-surface-input placeholder:text-text-secondary/70 ${
           error
             ? 'border-error focus:border-error'
             : 'border-border-input hover:border-border'

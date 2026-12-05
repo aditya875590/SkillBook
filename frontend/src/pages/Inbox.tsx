@@ -63,7 +63,7 @@ export default function Inbox() {
           })}
           {!loading&&!(tab==='chats'?contacts:requests).length&&<div className="sidebar-empty"><h3>{tab==='chats'?'Make room for a good conversation.':'All caught up.'}</h3><p>{tab==='chats'?'Accepted requests appear here, ready for a hello.':'New requests and their updates will appear here.'}</p></div>}
         </div>
-        {user.role==='STUDENT'&&<Link className="workspace-discover" to="/discover">Find your next teacher <span>↗</span></Link>}
+        {user.role==='USER'&&<Link className="workspace-discover" to="/discover">Find your next teacher <span>↗</span></Link>}
       </nav>
       <div className="inbox-thread">
         {peer&&<button className="inbox-back" onClick={()=>setParams({tab})}>← {tab==='requests'?'Requests':'Messages'}</button>}
@@ -72,7 +72,7 @@ export default function Inbox() {
             const result=await requestAction(request.request.id,action);await load()
             if(result.request.state==='ACCEPTED')setParams({to:peer})
           }} onRefresh={load}/>:
-          <div className="workspace-empty"><div className="empty-orbit">✉</div><p className="eyebrow">Meaningful connections. Better learning.</p><h2>Your next chapter<br/>starts with a hello.</h2><p>{peer?'A teacher must accept your request before you can message.':'Choose a chat or review a request to get started.'}</p>{user.role==='STUDENT'&&<Link className="action" to={peer?`/tutors/${peer}?action=request`:'/discover'}>{peer?'Request a conversation':'Explore teachers'} ↗</Link>}</div>}
+          <div className="workspace-empty"><div className="empty-orbit">✉</div><p className="eyebrow">Meaningful connections. Better learning.</p><h2>Your next chapter<br/>starts with a hello.</h2><p>{peer?'A teacher must accept your request before you can message.':'Choose a chat or review a request to get started.'}</p>{user.role==='USER'&&<Link className="action" to={peer?`/tutors/${peer}?action=request`:'/discover'}>{peer?'Request a conversation':'Explore teachers'} ↗</Link>}</div>}
       </div>
     </div>
   </AppShell>

@@ -3,21 +3,23 @@ import { Spinner } from './Spinner'
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   children: ReactNode
-  variant?: 'primary' | 'secondary' | 'ghost'
+  variant?: 'primary' | 'secondary' | 'ghost' | 'dark' | 'danger'
   loading?: boolean
 }
 
 const variantClasses: Record<NonNullable<ButtonProps['variant']>, string> = {
   primary:
-    'bg-primary text-text-on-primary hover:bg-primary-hover disabled:bg-primary/50',
+    'sb-button-primary',
   secondary:
-    'bg-surface-input text-text hover:bg-border border border-border-input disabled:opacity-50',
+    'sb-button-secondary',
   ghost:
-    'bg-transparent text-primary hover:bg-primary/10 disabled:opacity-50',
+    'sb-button-ghost',
+  dark: 'sb-button-dark',
+  danger: 'sb-button-danger',
 }
 
 const baseClasses =
-  'inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring'
+  'sb-button'
 
 function Button({
   children,

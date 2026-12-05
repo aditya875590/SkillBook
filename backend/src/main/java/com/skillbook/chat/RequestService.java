@@ -42,7 +42,7 @@ public class RequestService {
     @Transactional
     public ConversationRequest create(String email,UUID tutor,String subject,String reason,String introduction) {
         var student=policy.user(email);
-        if(student.getRole()!=Role.STUDENT) throw new org.springframework.security.access.AccessDeniedException("Only students can request");
+        if(student.getRole()!=Role.USER) throw new org.springframework.security.access.AccessDeniedException("Only users can request");
         users.lockById(student.getId()).orElseThrow();
         policy.eligible(student.getId(),tutor);
         if(conversations.existsByStudentIdAndTutorId(student.getId(),tutor)) throw new IllegalStateException("Conversation is already approved");

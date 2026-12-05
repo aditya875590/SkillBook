@@ -24,7 +24,7 @@ public class StudentProfileController {
         private final StudentSkillService studentSkillService;
 
         @PutMapping("/profile")
-        @PreAuthorize("hasRole('STUDENT')")
+        @PreAuthorize("hasRole('USER')")
         public ResponseEntity<ApiResponse<StudentProfileResponse>> upsertOwnProfile(
                         Authentication authentication,
                         @Valid @RequestBody StudentProfileRequest request) {
@@ -34,7 +34,7 @@ public class StudentProfileController {
         }
 
         @GetMapping("/profile")
-        @PreAuthorize("hasRole('STUDENT')")
+        @PreAuthorize("hasRole('USER')")
         public ResponseEntity<ApiResponse<StudentProfileResponse>> getOwnProfile(
                         Authentication authentication) {
                 StudentProfileResponse response = studentProfileService
@@ -43,7 +43,7 @@ public class StudentProfileController {
         }
 
         @PutMapping("/profile/skills")
-        @PreAuthorize("hasRole('STUDENT')")
+        @PreAuthorize("hasRole('USER')")
         public ResponseEntity<ApiResponse<List<SkillResponse>>> replaceOwnWantedSkills(
                         Authentication authentication,
                         @Valid @RequestBody SkillNamesRequest request) {
@@ -53,7 +53,7 @@ public class StudentProfileController {
         }
 
         @GetMapping("/profile/skills")
-        @PreAuthorize("hasRole('STUDENT')")
+        @PreAuthorize("hasRole('USER')")
         public ResponseEntity<ApiResponse<List<SkillResponse>>> getOwnWantedSkills(
                         Authentication authentication) {
                 List<SkillResponse> response = studentSkillService

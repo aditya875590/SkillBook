@@ -84,7 +84,7 @@ class SkillEntityTest {
         student.setEmail("student2@example.com");
         student.setPasswordHash("$2a$10$abcdefghijklmnopqrstuv");
         student.setName("Wannabe Student");
-        student.setRole(Role.STUDENT);
+        student.setRole(Role.USER);
         student.addStudentProfile(new com.skillbook.user.StudentProfile());
         userRepository.saveAndFlush(student);
 

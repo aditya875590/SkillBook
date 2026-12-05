@@ -86,7 +86,7 @@ public class RazorpayService {
     private Booking owned(String email, UUID bookingId) {
         Booking booking = bookings.findByIdForUpdate(bookingId)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking", "id", bookingId));
-        if (!booking.getStudent().getEmail().equals(email) || booking.getStudent().getRole() != Role.STUDENT)
+        if (!booking.getStudent().getEmail().equals(email) || booking.getStudent().getRole() != Role.USER)
             throw new ResourceNotFoundException("Booking", "id", bookingId);
         return booking;
     }

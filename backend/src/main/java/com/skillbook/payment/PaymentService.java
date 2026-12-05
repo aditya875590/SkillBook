@@ -258,7 +258,7 @@ public class PaymentService {
     private User findStudentByEmail(String email) {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
-        if (user.getRole() != Role.STUDENT) {
+        if (user.getRole() != Role.USER) {
             throw new IllegalArgumentException("Only students can pay for bookings");
         }
         return user;

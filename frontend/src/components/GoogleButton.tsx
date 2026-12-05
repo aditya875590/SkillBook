@@ -18,8 +18,8 @@ function loadGoogle() {
   })
   return loader
 }
-export function GoogleButton({role='STUDENT',link=false,done,fullWidth=false}: {
-  role?: 'STUDENT'|'TUTOR'; link?: boolean; done: () => void; fullWidth?: boolean
+export function GoogleButton({role='USER',link=false,done,fullWidth=false}: {
+  role?: 'USER'; link?: boolean; done: () => void; fullWidth?: boolean
 }) {
   const root = useRef<HTMLDivElement>(null)
   const latest = useRef({ role, done }); latest.current = {role, done}

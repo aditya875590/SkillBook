@@ -1,36 +1,51 @@
-import { Link, Navigate } from 'react-router-dom'
-import { AppShell } from '../components/AppShell'
-import { getStoredUser } from '../services/auth'
-
-const steps = [
-  ['Find your person', 'Compare tutors by subject, experience, and hourly rate.'],
-  ['Pick a time', 'Open a tutor’s calendar and choose a session that fits your week.'],
-  ['Book your lesson', 'Confirm your booking and keep track of upcoming lessons in one place.'],
-]
+import { useEffect } from 'react'
+import { useLocation } from 'react-router-dom'
+import { HomeNavbar, HomeFooter } from '../components/home/HomeNavigation'
+import { HeroSection, LearningBenefits, HowItWorks, BecomeTutorSection, FAQSection } from '../components/home/HomeSections'
+import { SubjectGrid, PlatformFeatures } from '../components/home/SubjectGrid'
+import '../styles/home.css'
 
 export default function Home() {
-  const user = getStoredUser()
-  if (user) return <Navigate to={user.role === 'ADMIN' ? '/admin/accounts' : user.role === 'TUTOR' ? '/tutor/setup' : '/discover'} replace />
-  return <AppShell>
-    <section className="lesson-hero">
-      <div>
-        <p className="eyebrow"><span className="signal" /> The one-to-one learning club</p>
-        <h1>Your goals.<br />Your tutor.<br /><em>Your pace.</em></h1>
-        <p className="hero-intro">Learn one-to-one with someone who knows their subject. Find a tutor, choose a time, and make it yours.</p>
-        <Link className="action" to="/discover">Find my tutor <span aria-hidden="true">↗</span></Link>
-      </div>
-      <figure className="lesson-photo">
-        <div className="photo-label">FIELD NOTES <span>/ 001</span></div>
-        <img src="/images/lesson.jpg" alt="A learner taking notes during a one-to-one online lesson" width="960" height="640" />
-        <figcaption><span className="signal" /> Inside a 1:1 lesson <span aria-hidden="true">✳</span></figcaption>
-      </figure>
-    </section>
-    <section className="steps" id="how-it-works">
-      <p className="eyebrow">The lesson guide</p>
-      <h2>How SkillBook works</h2>
-      <div className="step-grid">{steps.map(([title, body], i) => <article key={title}>
-        <span className="step-number">0{i + 1}</span><h3>{title}</h3><p>{body}</p>
-      </article>)}</div>
-    </section>
-  </AppShell>
+  const { hash } = useLocation()
+
+  useEffect(() => {
+    const previousTitle = document.title
+    document.title = 'SkillBook — Find your tutor. Make real progress.'
+    return () => { document.title = previousTitle }
+  }, [])
+
+  useEffect(() => {
+    const revealSection = () => {
+      const target = document.getElementById(window.location.hash.slice(1))
+      if (target instanceof HTMLDetailsElement) target.open = true
+      target?.scrollIntoView()
+    }
+    if (hash) revealSection()
+    else window.scrollTo({ top: 0, behavior: 'instant' })
+    window.addEventListener('hashchange', revealSection)
+    return () => window.removeEventListener('hashchange', revealSection)
+  }, [hash])
+
+  return (
+    <div className="home-page" id="top">
+      <a href="#main-content" className="skip-link">Skip to content</a>
+      <HomeNavbar />
+      <main id="main-content" tabIndex={-1}>
+        <HeroSection />
+        <PlatformFeatures />
+        <SubjectGrid />
+        <LearningBenefits />
+        <HowItWorks />
+        <section className="home-promo" aria-labelledby="promo-heading">
+          <div className="home-container">
+            <h2 id="promo-heading">Big goals. Small steps.<br />Real progress.</h2>
+            <p>Find a tutor who understands your goals and helps you achieve them.</p>
+          </div>
+        </section>
+        <BecomeTutorSection />
+        <FAQSection />
+      </main>
+      <HomeFooter />
+    </div>
+  )
 }

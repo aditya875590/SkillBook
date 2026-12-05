@@ -24,7 +24,6 @@ function Login() {
   const [showRecovery, setShowRecovery] = useState(false)
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
-  const [googleRole,setGoogleRole] = useState<'STUDENT'|'TUTOR'>('STUDENT')
   const [formError, setFormError] = useState('')
   const [error, setError] = useState<{ email?: string; password?: string }>({})
 
@@ -137,12 +136,7 @@ function Login() {
         </Button>
       </form>
       <div className="signin-divider"><span>or continue with</span></div>
-      <label className="text-sm">New Google account? Join as
-        <select className="ml-2 rounded border p-2" value={googleRole} onChange={e=>setGoogleRole(e.target.value as 'STUDENT'|'TUTOR')}>
-          <option value="STUDENT">Student</option><option value="TUTOR">Tutor</option>
-        </select>
-      </label>
-      <GoogleButton role={googleRole} fullWidth done={() => navigate(destination,{replace:true})}/>
+      <GoogleButton fullWidth done={() => navigate(destination,{replace:true})}/>
       <p className="m-0 text-center text-xs text-text-secondary">New or returning? Continue with Google—no SkillBook password needed.</p>
         <p className="signin-signup">
           New to SkillBook?{' '}

@@ -1,317 +1,160 @@
-import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { AppShell } from '../components/AppShell'
-import { Avatar } from '../components/ui/Avatar'
-import { Input } from '../components/ui/Input'
 import { Button } from '../components/ui/Button'
 import { Alert } from '../components/ui/Alert'
-import { Spinner } from '../components/ui/Spinner'
-import { SkillMatches } from '../components/SkillMatches'
-import { getStoredUser } from '../services/auth'
-import { searchTutors, fetchSkills } from '../services/tutors'
-import type { PageData, Skill, TutorSummary } from '../types'
+import { Icon } from '../components/ui/Icon'
+import { Modal } from '../components/ui/Modal'
+import { TutorSearchFilters } from '../components/tutors/TutorSearchFilters'
+import { TutorCard } from '../components/tutors/TutorCard'
+import { TutorPreviewPanel } from '../components/tutors/TutorPreviewPanel'
+import { ScheduleModal } from '../components/tutors/ScheduleModal'
+import { getStoredUser, apiErrorMessage } from '../services/auth'
+import { authUrl } from '../services/navigation'
+import { searchTutorCatalog, fetchSkills, fetchTutorProfile } from '../services/tutors'
+import { discoveryParams, readDiscoveryFilters, tutorProfileUrl, type DiscoveryFilters } from '../services/discovery'
+import api from '../services/api'
+import type { Skill, TutorProfile, TutorSummary } from '../types'
+import '../styles/discovery.css'
+import { demoSkills, findDemoTutor } from '../services/demoTutors'
 
-const PAGE_SIZE = 6
-const SORT_OPTIONS = [
-  { value: 'rating_desc', label: 'Highest rated' },
-  { value: 'rating_asc', label: 'Lowest rated' },
-  { value: 'price_asc', label: 'Price: low to high' },
-  { value: 'price_desc', label: 'Price: high to low' },
-  { value: 'name_asc', label: 'Name A–Z' },
-]
-
-const DEBOUNCE_MS = 400
-
-function TutorCard({ tutor }: { tutor: TutorSummary }) {
+export default function Discover() {
+  const [params, setParams] = useSearchParams()
+  const filters = useMemo(() => readDiscoveryFilters(params), [params])
+  const normalized = discoveryParams(filters).toString()
+  const location = useLocation()
   const navigate = useNavigate()
-
-  return (
-    <article
-      role="link"
-      tabIndex={0}
-      aria-label={`View ${tutor.name}'s profile`}
-      onClick={() => navigate(`/tutors/${tutor.userId}`)}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          navigate(`/tutors/${tutor.userId}`)
-        }
-      }}
-      className="flex cursor-pointer flex-col gap-3 rounded-xl border border-border bg-surface p-5 shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-ring"
-    >
-      <div className="flex items-center gap-3">
-        <Avatar name={tutor.name} userId={tutor.userId} />
-        <div className="min-w-0">
-          <h3 className="truncate text-base font-semibold text-text">
-            {tutor.name}
-          </h3>
-          <p className="text-sm text-text-secondary">
-            {tutor.experienceYears} yr{tutor.experienceYears === 1 ? '' : 's'} exp
-            {' · '}
-            <span className="font-medium text-text">₹{tutor.hourlyRate}/hr</span>
-          </p>
-        </div>
-        <span
-          className="ml-auto rounded-full bg-surface-input px-2.5 py-1 text-xs font-semibold text-text-secondary"
-          title={`Rating ${tutor.rating}`}
-        >
-          ★ {tutor.rating.toFixed(1)}
-        </span>
-      </div>
-
-      {tutor.bio && (
-        <p className="line-clamp-2 text-sm text-text-secondary">{tutor.bio}</p>
-      )}
-
-      {tutor.skills.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5">
-          {tutor.skills.map((skill) => (
-            <li
-              key={skill.id}
-              className="rounded-full border border-border-input bg-surface-input px-2.5 py-0.5 text-xs font-medium text-text-secondary"
-            >
-              {skill.name}
-            </li>
-          ))}
-        </ul>
-      )}
-      <span className="mt-auto border-t border-border pt-3 text-sm font-semibold text-primary">View profile <span aria-hidden="true">↗</span></span>
-    </article>
-  )
-}
-
-interface Filters {
-  q: string
-  skill: string
-  maxRate: string
-  sort: string
-}
-
-const INITIAL_FILTERS: Filters = {
-  q: '',
-  skill: '',
-  maxRate: '',
-  sort: 'rating_desc',
-}
-
-function Discover() {
+  const from = `/discover${normalized ? `?${normalized}` : ''}`
+  const user = getStoredUser()
   const [skills, setSkills] = useState<Skill[]>([])
-  const [qInput, setQInput] = useState('')
-  const [maxRateInput, setMaxRateInput] = useState('')
-  const [filters, setFilters] = useState<Filters>(INITIAL_FILTERS)
-  const [page, setPage] = useState(0)
-  const [pageData, setPageData] = useState<PageData<TutorSummary> | null>(null)
+  const [tutors, setTutors] = useState<TutorSummary[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const seqRef = useRef(0)
+  const [revision, setRevision] = useState(0)
+  const [selectedId, setSelectedId] = useState('')
+  const [profile, setProfile] = useState<TutorProfile>()
+  const [previewLoading, setPreviewLoading] = useState(false)
+  const [previewError, setPreviewError] = useState(false)
+  const [previewRevision, setPreviewRevision] = useState(0)
+  const [mobilePreview, setMobilePreview] = useState(false)
+  const [schedule, setSchedule] = useState<{ tutor: TutorSummary; consultation: boolean }>()
+  const [saved, setSaved] = useState<Set<string>>(new Set())
+  const [approved, setApproved] = useState<Set<string>>(new Set())
+  const [saving, setSaving] = useState('')
+  const [actionError, setActionError] = useState('')
+  const cache = useRef(new Map<string, TutorProfile>())
+  const filterBar = useRef<HTMLDivElement>(null)
+  const root = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    fetchSkills()
-      .then(setSkills)
-      .catch(() => {
-        // skills list is optional for browsing; search still works
+    if (params.toString() !== normalized) setParams(normalized, { replace: true })
+  }, [normalized, params, setParams])
+  useEffect(() => {
+    let active = true
+    setSkills(demoSkills)
+    fetchSkills().then(data => {
+      if (active) setSkills([...new Map([...data, ...demoSkills].map(skill => [skill.name, skill])).values()].sort((a, b) => a.name.localeCompare(b.name)))
+    }).catch(() => {})
+    return () => { active = false }
+  }, [])
+  useEffect(() => {
+    let active = true
+    const controller = new AbortController()
+    setLoading(true); setError(''); setMobilePreview(false); setSchedule(undefined)
+    searchTutorCatalog(readDiscoveryFilters(new URLSearchParams(normalized)), controller.signal)
+      .then(data => {
+        if (!active) return
+        setTutors(data.tutors)
+        if (data.liveUnavailable) setError('Some live tutors could not be loaded. Demo teachers are still available below.')
+        setSelectedId(previous => data.tutors.some(tutor => tutor.userId === previous) ? previous : data.tutors[0]?.userId ?? '')
       })
+      .catch(err => { if (active && !controller.signal.aborted) setError(apiErrorMessage(err, 'Could not load tutors. Please try again.')) })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false; controller.abort() }
+  }, [normalized, revision])
+  useEffect(() => {
+    if (user?.role !== 'USER') return
+    let active = true
+    api.get('/favourites').then(({ data }) => { if (active) setSaved(new Set(data.data.map((item: { tutorId: string }) => item.tutorId))) }).catch(() => {})
+    api.get('/inbox').then(({ data }) => { if (active) setApproved(new Set(data.data.map((item: { id: string }) => item.id))) }).catch(() => {})
+    return () => { active = false }
+  }, [user?.id, user?.role])
+  useEffect(() => {
+    if (findDemoTutor(selectedId)) { setProfile(undefined); setPreviewLoading(false); setPreviewError(false); return }
+    if (!selectedId) { setProfile(undefined); return }
+    let active = true
+    setPreviewError(false)
+    const cached = cache.current.get(selectedId)
+    setProfile(cached)
+    setPreviewLoading(!cached)
+    if (cached) return
+    const timer = window.setTimeout(() => {
+      fetchTutorProfile(selectedId).then(data => {
+        cache.current.set(selectedId, data)
+        if (active) setProfile(data)
+      }).catch(() => { if (active) setPreviewError(true) })
+        .finally(() => { if (active) setPreviewLoading(false) })
+    }, 120)
+    return () => { active = false; clearTimeout(timer) }
+  }, [selectedId, previewRevision])
+  useEffect(() => {
+    if (!filterBar.current) return
+    const observer = new ResizeObserver(entries => root.current?.style.setProperty('--filter-height', `${entries[0].contentRect.height}px`))
+    observer.observe(filterBar.current)
+    return () => observer.disconnect()
   }, [])
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setFilters((prev) => (prev.q === qInput ? prev : { ...prev, q: qInput }))
-    }, DEBOUNCE_MS)
-    return () => window.clearTimeout(timer)
-  }, [qInput])
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setFilters((prev) =>
-        prev.maxRate === maxRateInput ? prev : { ...prev, maxRate: maxRateInput },
-      )
-    }, DEBOUNCE_MS)
-    return () => window.clearTimeout(timer)
-  }, [maxRateInput])
-
-  useEffect(() => {
-    const seq = ++seqRef.current
-    setLoading(true)
-    setError('')
-    searchTutors({
-      q: filters.q || undefined,
-      skill: filters.skill || undefined,
-      maxRate: filters.maxRate ? Number(filters.maxRate) : undefined,
-      sort: filters.sort,
-      page,
-      size: PAGE_SIZE,
-    })
-      .then((data) => {
-        if (seq === seqRef.current) setPageData(data)
-      })
-      .catch((err) => {
-        if (seq === seqRef.current) {
-          setError(err instanceof Error ? err.message : 'Failed to load tutors')
-        }
-      })
-      .finally(() => {
-        if (seq === seqRef.current) setLoading(false)
-      })
-  }, [filters, page])
-
-  const commitFilter = (patch: Partial<Filters>) => {
-    setFilters((prev) => ({ ...prev, ...patch }))
-    setPage(0)
+  const change = (next: DiscoveryFilters) => setParams(discoveryParams({ ...next, page: 0 }))
+  const reset = () => setParams({})
+  const selected = tutors.find(tutor => tutor.userId === selectedId)
+  const saveTutor = async (tutor: TutorSummary) => {
+    if (!user) { navigate(authUrl(tutorProfileUrl(tutor.userId, from, { action: 'favourite' }))); return }
+    setSaving(tutor.userId); setActionError('')
+    try {
+      if (saved.has(tutor.userId)) await api.delete(`/favourites/${tutor.userId}`)
+      else await api.put(`/favourites/${tutor.userId}`)
+      setSaved(previous => { const next = new Set(previous); if (next.has(tutor.userId)) next.delete(tutor.userId); else next.add(tutor.userId); return next })
+    } catch (err) { setActionError(apiErrorMessage(err, 'Could not update your saved tutors.')) }
+    finally { setSaving('') }
   }
+  const preview = selected && <TutorPreviewPanel tutor={selected} demoTutor={findDemoTutor(selectedId)} profile={profile?.userId === selectedId ? profile : undefined} loading={previewLoading} error={previewError} from={from}
+    onSchedule={() => { setMobilePreview(false); setSchedule({ tutor: selected, consultation: false }) }}
+    onRetry={() => setPreviewRevision(value => value + 1)} />
 
-  const handleReset = () => {
-    setQInput('')
-    setMaxRateInput('')
-    setFilters(INITIAL_FILTERS)
-    setPage(0)
-  }
-
-  const totalElements = pageData?.totalElements ?? 0
-  const totalPages = pageData?.totalPages ?? 1
-  const currentPage = pageData?.number ?? 0
-
-  return (
-    <AppShell>
-      <div className="workspace-head mb-6">
-        <p className="eyebrow">Tutor directory</p>
-        <h1>Find your tutor.</h1>
-        <p className="m-0 mt-1 text-sm text-text-secondary">
-          Search tutors by subject, skill, or keyword
-        </p>
+  return <AppShell wide>
+    <div className="discovery-page" ref={root}>
+      <header className="discovery-heading">
+        <div><p className="eyebrow">Your goals. Your pace. Your tutor.</p><h1>{filters.skill ? `Explore ${filters.skill} tutors.` : 'Find your perfect tutor.'}</h1><p>Someone who gets your goals. A lesson that makes things click.</p></div>
+        <div className="discovery-heading-art" aria-hidden="true"><Icon name="book" /><span>Great things<br />start with a lesson.</span></div>
+      </header>
+      <div ref={filterBar} className="discovery-sticky-filters"><TutorSearchFilters filters={filters} skills={skills} onChange={change} onReset={reset} /></div>
+      <div className="discovery-results-heading">
+        <p aria-live="polite">{loading ? 'Finding your learning partner…' : <><strong>{tutors.length}</strong> {filters.skill ? `${filters.skill} ` : ''}{tutors.length === 1 ? 'tutor' : 'tutors'} to explore{tutors.some(tutor => findDemoTutor(tutor.userId)) && <span className="sb-muted"> · includes {tutors.filter(tutor => findDemoTutor(tutor.userId)).length} demo teachers</span>}</>}</p>
+        <span><Icon name="video" />One-to-one online lessons</span>
       </div>
-
-      {error && (
-        <Alert type="error" onDismiss={() => setError('')}>
-          {error}
-        </Alert>
-      )}
-      {getStoredUser()?.role==='STUDENT' && <SkillMatches/>}
-
-      <div className="rounded-xl border border-border bg-surface p-4 shadow-sm">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          <div className="lg:col-span-2">
-            <Input
-              label="Search"
-              type="search"
-              value={qInput}
-              onChange={(e) => setQInput(e.target.value)}
-              placeholder="Name, bio, or subject…"
-            />
+      {actionError && <Alert type="error" onDismiss={() => setActionError('')}>{actionError}</Alert>}
+      {error && <Alert type="info"><span>{error} </span><button className="underline" onClick={() => setRevision(value => value + 1)}>Try again</button></Alert>}
+        <div className="discovery-results-layout" aria-busy={loading}>
+          <div className="discovery-results">
+            {loading ? Array.from({ length: 3 }, (_, index) => <div className="sb-skeleton-card" key={index} role="status" aria-label="Loading tutors"><div className="sb-skeleton" /><div><div className="sb-skeleton" /><div className="sb-skeleton" /><div className="sb-skeleton" /></div></div>) :
+              !tutors.length ? <div className="sb-empty"><Icon name="search" /><h2>A different search could be the start.</h2><p>No tutors match these filters. Try another subject or a wider price range.</p><Button variant="secondary" onClick={reset}>Clear filters</Button></div> :
+                tutors.map(tutor => <TutorCard key={tutor.userId} tutor={tutor} active={selectedId === tutor.userId} from={from}
+                  demo={!!findDemoTutor(tutor.userId)} photoUrl={findDemoTutor(tutor.userId)?.photoUrl}
+                  saved={saved.has(tutor.userId)} saving={saving === tutor.userId} canRequest={!findDemoTutor(tutor.userId) && (!user || user.role === 'USER')} approved={approved.has(tutor.userId)}
+                  onSave={() => void saveTutor(tutor)} onSelect={() => setSelectedId(tutor.userId)}
+                  onPreview={() => {
+                    setSelectedId(tutor.userId)
+                    if (findDemoTutor(tutor.userId) && window.matchMedia('(min-width: 901px)').matches) {
+                      document.getElementById('tutor-preview')?.scrollIntoView({ block: 'nearest' })
+                      document.getElementById('tutor-preview')?.focus({ preventScroll: true })
+                    } else setMobilePreview(true)
+                  }}
+                  onSchedule={consultation => setSchedule({ tutor, consultation })} />)}
           </div>
-          <div>
-            <label className="mb-1 block text-sm font-medium text-text" htmlFor="skill-filter">
-              Subject
-            </label>
-            <select
-              id="skill-filter"
-              value={filters.skill}
-              onChange={(e) => commitFilter({ skill: e.target.value })}
-              className="w-full rounded-lg border border-border-input bg-surface-input px-3 py-2 text-sm text-text focus:ring-2 focus:ring-primary-ring"
-            >
-              <option value="">All subjects</option>
-              {skills.map((skill) => (
-                <option key={skill.id} value={skill.name}>
-                  {skill.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <Input
-              label="Max rate (₹/hr)"
-              type="number"
-              min="0"
-              value={maxRateInput}
-              onChange={(e) => setMaxRateInput(e.target.value)}
-              placeholder="Any"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-sm font-medium text-text" htmlFor="sort">
-              Sort
-            </label>
-            <select
-              id="sort"
-              value={filters.sort}
-              onChange={(e) => commitFilter({ sort: e.target.value })}
-              className="w-full rounded-lg border border-border-input bg-surface-input px-3 py-2 text-sm text-text focus:ring-2 focus:ring-primary-ring"
-            >
-              {SORT_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
+          {!loading && selected && <aside id="tutor-preview" tabIndex={-1} className="discovery-preview" aria-label={`Preview of ${selected.name}`}>{preview}</aside>}
         </div>
-      </div>
-
-      <div className="mt-6">
-        {loading && pageData === null ? (
-          <div className="flex justify-center py-16 text-text-secondary">
-            <Spinner size="lg" />
-          </div>
-        ) : error && pageData === null ? null : totalElements === 0 ? (
-          <div className="rounded-xl border border-dashed border-border bg-surface py-16 text-center">
-            <p className="m-0 text-sm font-medium text-text-secondary">
-              No tutors found
-            </p>
-            <p className="m-0 mt-1 text-sm text-text-secondary/70">
-              Try adjusting your search or filters
-            </p>
-            {(filters.q || filters.skill || filters.maxRate) && (
-              <Button
-                type="button"
-                variant="ghost"
-                className="mt-4"
-                onClick={handleReset}
-              >
-                Clear filters
-              </Button>
-            )}
-          </div>
-        ) : (
-          <>
-            <p className="mb-3 text-sm text-text-secondary">
-              {totalElements} tutor{totalElements === 1 ? '' : 's'} found
-            </p>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {(pageData?.content ?? []).map((tutor) => (
-                <TutorCard key={tutor.userId} tutor={tutor} />
-              ))}
-            </div>
-
-            {totalPages > 1 && (
-              <nav
-                className="mt-8 flex items-center justify-between border-t border-border pt-4"
-                aria-label="Pagination"
-              >
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={currentPage === 0}
-                  onClick={() => setPage(currentPage - 1)}
-                >
-                  Previous
-                </Button>
-                <span className="text-sm text-text-secondary">
-                  Page {currentPage + 1} of {totalPages}
-                </span>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={currentPage >= totalPages - 1}
-                  onClick={() => setPage(currentPage + 1)}
-                >
-                  Next
-                </Button>
-              </nav>
-            )}
-          </>
-        )}
-      </div>
-    </AppShell>
-  )
+      {mobilePreview && selected && <Modal title={`Preview ${selected.name}`} onClose={() => setMobilePreview(false)}>{preview}</Modal>}
+      {schedule && <ScheduleModal key={`${schedule.tutor.userId}-${schedule.consultation}`} tutor={schedule.tutor} consultation={schedule.consultation} from={location.pathname + location.search} subject={filters.skill} onClose={() => setSchedule(undefined)} />}
+    </div>
+  </AppShell>
 }
-
-export default Discover

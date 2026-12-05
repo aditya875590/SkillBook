@@ -31,7 +31,7 @@ public class BookingController {
     }
 
     @PostMapping
-    @PreAuthorize("hasRole('STUDENT')")
+    @PreAuthorize("hasRole('USER')")
     public ResponseEntity<ApiResponse<BookingResponse>> createBooking(
             Authentication authentication,
             @Valid @RequestBody BookingCreateRequest request) {
@@ -40,13 +40,13 @@ public class BookingController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('STUDENT','TUTOR')")
+    @PreAuthorize("hasAnyRole('USER','TUTOR')")
     public ResponseEntity<ApiResponse<List<BookingResponse>>> listMyBookings(Authentication authentication) {
         return ResponseEntity.ok(ApiResponse.ok(bookingService.listMyBookings(authentication.getName())));
     }
 
     @GetMapping("/{bookingId}")
-    @PreAuthorize("hasRole('STUDENT')")
+    @PreAuthorize("hasRole('USER')")
     public ResponseEntity<ApiResponse<BookingResponse>> getBooking(
             Authentication authentication,
             @PathVariable UUID bookingId) {
@@ -54,7 +54,7 @@ public class BookingController {
     }
 
     @PostMapping("/{bookingId}/cancel")
-    @PreAuthorize("hasRole('STUDENT')")
+    @PreAuthorize("hasRole('USER')")
     public ResponseEntity<ApiResponse<BookingResponse>> cancelBooking(
             Authentication authentication,
             @PathVariable UUID bookingId) {

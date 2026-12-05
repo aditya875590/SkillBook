@@ -8,7 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import java.security.Principal;
 import java.util.*;
-@RestController @RequestMapping("/favourites") @PreAuthorize("hasRole('STUDENT')") @RequiredArgsConstructor
+@RestController @RequestMapping("/favourites") @PreAuthorize("hasRole('USER')") @RequiredArgsConstructor
 public class FavouriteController {
     private final FavouriteRepository favourites;
     private final UserRepository users;

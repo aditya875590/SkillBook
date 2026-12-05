@@ -35,7 +35,7 @@ class LessonController {
         return ApiResponse.ok(null);
     }
 
-    @PostMapping("/bookings/{id}/review") @Transactional @PreAuthorize("hasRole('STUDENT')")
+    @PostMapping("/bookings/{id}/review") @Transactional @PreAuthorize("hasRole('USER')")
     public ApiResponse<Void> review(Principal p,@PathVariable UUID id,@RequestBody @Valid Rating r) {
         var b=bookings.findById(id).orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
         if (!b.getStudent().getEmail().equals(p.getName())) throw new ResourceNotFoundException("Booking not found");

@@ -15,7 +15,7 @@ import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 
 @RestController @RequestMapping("/calls") @RequiredArgsConstructor
-@PreAuthorize("hasAnyRole('STUDENT','TUTOR')")
+@PreAuthorize("hasAnyRole('USER','TUTOR')")
 public class CallController {
     private final CallService service;
     @Value("${TURN_URLS:}") String turnUrls;
